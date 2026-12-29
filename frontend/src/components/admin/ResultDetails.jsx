@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import StatCard from "./StatCard";
+import SharedStudentAvatar from "../common/SharedStudentAvatar";
 
 import {
   calculateGrade,
@@ -248,11 +249,13 @@ export default function ResultDetails({
               className="flex items-center gap-4 rounded-xl bg-[#f8eee7] p-4"
             >
 
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold text-primary">
-
-                {student.name.charAt(0)}
-
-              </div>
+              <SharedStudentAvatar
+                studentId={
+                  student.student?._id || student.student
+                }
+                name={student.name}
+                className="h-14 w-14 text-xl"
+              />
 
               <div className="min-w-0 flex-1">
 
@@ -347,9 +350,13 @@ export default function ResultDetails({
 
                     <div className="flex items-center gap-3">
 
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f8eee7] font-bold text-primary">
-                        {student.name.charAt(0)}
-                      </div>
+                      <SharedStudentAvatar
+                        studentId={
+                          student.student?._id || student.student
+                        }
+                        name={student.name}
+                        className="h-10 w-10"
+                      />
 
                       <div>
 

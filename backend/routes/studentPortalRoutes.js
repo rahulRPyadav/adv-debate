@@ -16,6 +16,12 @@ import {
 } from "../controllers/studentPortalController.js";
 
 import {
+  getMyPhoto,
+  updateMyPhoto,
+  removeMyPhoto,
+} from "../controllers/studentPhotoController.js";
+
+import {
   protect,
   authorize,
 } from "../middleware/authMiddleware.js";
@@ -54,6 +60,22 @@ const passwordLimiter = rateLimit({
   },
 });
 
+// Profile photo rate limiter
+const photoLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  keyGenerator: (req) => String(req.user._id),
+
+  message: {
+    success: false,
+    message:
+      "Too many photo updates. Please try again later.",
+  },
+});
+
 // Dashboard
 router.get("/dashboard", getDashboard);
 
@@ -78,6 +100,21 @@ router.get("/leaderboard", getLeaderboard);
 
 // Profile
 router.get("/profile", getMyProfile);
+
+// Profile photo
+router.get("/profile-photo", getMyPhoto);
+
+router.patch(
+  "/profile-photo",
+  photoLimiter,
+  updateMyPhoto
+);
+
+router.delete(
+  "/profile-photo",
+  photoLimiter,
+  removeMyPhoto
+);
 
 // Password change
 router.patch(

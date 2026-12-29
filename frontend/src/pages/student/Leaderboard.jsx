@@ -12,6 +12,7 @@ import {
   Card,
   EmptyState,
 } from "../../components/student/PortalUI";
+import SharedStudentAvatar from "../../components/common/SharedStudentAvatar";
 
 export default function Leaderboard() {
   const state = useStudentData(getLeaderboard);
@@ -77,9 +78,11 @@ export default function Leaderboard() {
 
                     </div>
 
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-background font-bold text-primary">
-                      {student.name?.charAt(0) || "S"}
-                    </div>
+                   <SharedStudentAvatar
+  studentId={student.profilePhotoId}
+  name={student.name}
+  className="h-10 w-10"
+/>
 
                     <div className="min-w-0 flex-1">
 

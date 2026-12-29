@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { useState } from "react";
+import SharedStudentAvatar from "../common/SharedStudentAvatar";
 
 const statusStyles = {
   upcoming: "bg-blue-50 text-blue-700",
@@ -130,6 +131,7 @@ export default function DebateCard({
             </p>
           </div>
 
+          {/* Participants */}
           <div>
 
             <h4 className="mb-3 text-sm font-semibold">
@@ -142,12 +144,21 @@ export default function DebateCard({
 
                 {debate.participants.map((student) => (
 
-                  <span
+                  <div
                     key={student._id}
-                    className="rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                    className="flex max-w-full items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs"
                   >
-                    {student.name}
-                  </span>
+                    <SharedStudentAvatar
+                      studentId={student._id}
+                      name={student.name}
+                      className="h-8 w-8 text-xs"
+                    />
+
+                    <span className="min-w-0 break-words font-medium">
+                      {student.name}
+                    </span>
+
+                  </div>
 
                 ))}
 

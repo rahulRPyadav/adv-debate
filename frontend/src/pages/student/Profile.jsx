@@ -10,6 +10,9 @@ import {
 import toast from "react-hot-toast";
 
 import useStudentData from "../../hooks/useStudentData";
+import { ProfilePhotoEditor } from "../../components/student/StudentPhoto";
+import AppearanceSettings from "../../components/common/AppearanceSettings";
+import InstallApp from "../../components/common/InstallApp";
 
 import {
   getMyProfile,
@@ -98,9 +101,7 @@ export default function Profile() {
           <>
             <Card className="text-center">
 
-              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#f8eee7] text-3xl font-bold text-primary">
-                {student.name.charAt(0)}
-              </div>
+              <ProfilePhotoEditor name={student.name} />
 
               <h2 className="mt-4 text-2xl font-bold">
                 {student.name}
@@ -212,7 +213,11 @@ export default function Profile() {
 
                         <button
                           type="button"
-                          aria-label={visible[key] ? "Hide password" : "Show password"}
+                          aria-label={
+                            visible[key]
+                              ? "Hide password"
+                              : "Show password"
+                          }
                           onClick={() =>
                             setVisible((previous) => ({
                               ...previous,
@@ -266,6 +271,12 @@ export default function Profile() {
         )}
 
       </DataState>
+
+      {/* Appearance Settings */}
+      <AppearanceSettings />
+
+      {/* Install PWA App */}
+      <InstallApp />
 
     </div>
   );

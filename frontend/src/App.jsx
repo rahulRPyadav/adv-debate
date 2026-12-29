@@ -36,6 +36,14 @@ const Debates = lazy(() =>
   import("./pages/admin/Debates")
 );
 
+const AdminCalendar = lazy(() =>
+  import("./pages/admin/Calendar")
+);
+
+const TopicLibrary = lazy(() =>
+  import("./pages/admin/TopicLibrary")
+);
+
 const Teams = lazy(() =>
   import("./pages/admin/Teams")
 );
@@ -76,6 +84,10 @@ const StudentDebates = lazy(() =>
   import("./pages/student/Debates")
 );
 
+const StudentCalendar = lazy(() =>
+  import("./pages/student/Calendar")
+);
+
 const StudentTeams = lazy(() =>
   import("./pages/student/Teams")
 );
@@ -98,6 +110,11 @@ const StudentFeedback = lazy(() =>
 
 const StudentLeaderboard = lazy(() =>
   import("./pages/student/Leaderboard")
+);
+
+// Student Achievements
+const StudentAchievements = lazy(() =>
+  import("./pages/student/Achievements")
 );
 
 const StudentProfile = lazy(() =>
@@ -135,7 +152,6 @@ export default function App() {
         <Routes>
 
           {/* DEFAULT ROUTE */}
-
           <Route
             path="/"
             element={<Navigate to="/login" replace />}
@@ -147,14 +163,15 @@ export default function App() {
           />
 
           {/* ADMIN ROUTES */}
-
           <Route
             element={<ProtectedRoute role="admin" />}
           >
+
             <Route
               path="/admin"
               element={<AdminLayout />}
             >
+
               <Route
                 index
                 element={<Navigate to="dashboard" replace />}
@@ -173,6 +190,16 @@ export default function App() {
               <Route
                 path="debates"
                 element={<Debates />}
+              />
+
+              <Route
+                path="calendar"
+                element={<AdminCalendar />}
+              />
+
+              <Route
+                path="topics"
+                element={<TopicLibrary />}
               />
 
               <Route
@@ -214,18 +241,21 @@ export default function App() {
                 path="settings"
                 element={<Settings />}
               />
+
             </Route>
+
           </Route>
 
           {/* STUDENT ROUTES */}
-
           <Route
             element={<ProtectedRoute role="student" />}
           >
+
             <Route
               path="/student"
               element={<StudentLayout />}
             >
+
               <Route
                 index
                 element={<Navigate to="dashboard" replace />}
@@ -239,6 +269,11 @@ export default function App() {
               <Route
                 path="debates"
                 element={<StudentDebates />}
+              />
+
+              <Route
+                path="calendar"
+                element={<StudentCalendar />}
               />
 
               <Route
@@ -271,6 +306,12 @@ export default function App() {
                 element={<StudentLeaderboard />}
               />
 
+              {/* Achievements */}
+              <Route
+                path="achievements"
+                element={<StudentAchievements />}
+              />
+
               <Route
                 path="notifications"
                 element={<Notifications />}
@@ -280,11 +321,12 @@ export default function App() {
                 path="profile"
                 element={<StudentProfile />}
               />
+
             </Route>
+
           </Route>
 
           {/* INVALID ROUTE */}
-
           <Route
             path="*"
             element={<Navigate to="/login" replace />}

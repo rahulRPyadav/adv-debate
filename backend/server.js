@@ -22,6 +22,10 @@ import studentPortalRoutes from "./routes/studentPortalRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import adminSettingsRoutes from "./routes/adminSettingsRoutes.js";
+import studentPhotoRoutes from "./routes/studentPhotoRoutes.js";
+import searchRoutes from "./routes/searchRoutes.js";
+import debateTopicRoutes from "./routes/debateTopicRoutes.js";
+import achievementRoutes from "./routes/achievementRoutes.js";
 
 dotenv.config();
 
@@ -124,6 +128,15 @@ app.use("/api/student", studentPortalRoutes);
 app.use("/api/notifications", notificationRoutes);
 
 app.use("/api/admin/settings", adminSettingsRoutes);
+
+app.use("/api/student-photos", studentPhotoRoutes);
+
+app.use("/api/search", searchRoutes);
+
+app.use("/api/debate-topics", debateTopicRoutes);
+
+app.use("/api/achievements", achievementRoutes);
+
 
 // ==========================================
 // UNKNOWN API ROUTES

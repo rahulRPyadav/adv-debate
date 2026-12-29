@@ -655,8 +655,11 @@ export const getLeaderboard = async (req, res) => {
     );
 
     const publicLeaderboard = leaderboard.map(
-      ({ student, ...item }) => item
-    );
+  ({ student, ...item }) => ({
+    ...item,
+    profilePhotoId: String(student),
+  })
+);
 
     res.status(200).json({
       success: true,

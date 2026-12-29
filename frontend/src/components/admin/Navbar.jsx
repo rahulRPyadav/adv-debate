@@ -1,4 +1,5 @@
 import { useState } from "react";
+
 import {
   Menu,
   ChevronDown,
@@ -15,6 +16,8 @@ import {
 import toast from "react-hot-toast";
 import useAuth from "../../hooks/useAuth";
 import NotificationBell from "../notifications/NotificationBell";
+import ThemeToggle from "../common/ThemeToggle";
+import GlobalSearch from "../common/GlobalSearch";
 
 export default function Navbar({ onMenuClick }) {
   const { user, logout } = useAuth();
@@ -43,25 +46,36 @@ export default function Navbar({ onMenuClick }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-17 items-center justify-between border-b border-border bg-white px-4 sm:px-7">
+    <header className="sticky top-0 z-30 flex h-17 items-center justify-between border-b border-border bg-surface px-4 sm:px-7">
 
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+
         <button
           onClick={onMenuClick}
           aria-label="Open sidebar"
-          className="rounded-lg p-2 hover:bg-background lg:hidden"
+          className="shrink-0 rounded-lg p-2 hover:bg-background lg:hidden"
         >
           <Menu size={22} />
         </button>
 
-        <h2 className="text-base font-semibold">
+        <h2 className="truncate text-base font-semibold">
           {pageTitle}
         </h2>
+
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
-        <NotificationBell role="admin" onOpen={() => setDropdownOpen(false)} />
+        {/* Global Search */}
+        <GlobalSearch role="admin" />
+
+        {/* Dark Mode Toggle */}
+        <ThemeToggle />
+
+        <NotificationBell
+          role="admin"
+          onOpen={() => setDropdownOpen(false)}
+        />
 
         <div className="relative">
 
@@ -83,12 +97,13 @@ export default function Navbar({ onMenuClick }) {
           </button>
 
           {dropdownOpen && (
-            <div className="absolute right-0 top-full mt-3 w-56 rounded-xl border border-border bg-white p-2 shadow-lg">
+            <div className="absolute right-0 top-full mt-3 w-56 rounded-xl border border-border bg-surface p-2 shadow-lg">
 
               <div className="border-b border-border px-3 py-3">
                 <p className="text-sm font-semibold">
                   {user?.name}
                 </p>
+
                 <p className="break-all text-xs text-muted">
                   {user?.email}
                 </p>
@@ -113,6 +128,7 @@ export default function Navbar({ onMenuClick }) {
 
             </div>
           )}
+
         </div>
 
       </div>

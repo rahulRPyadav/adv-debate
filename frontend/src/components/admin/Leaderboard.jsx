@@ -15,6 +15,7 @@ import StatCard from "./StatCard";
 import {
   getLeaderboard,
 } from "../../services/resultService";
+import SharedStudentAvatar from "../common/SharedStudentAvatar";
 
 export default function Leaderboard() {
   const [students, setStudents] = useState([]);
@@ -185,17 +186,11 @@ export default function Leaderboard() {
 
                 </span>
 
-                <div
-                  className={`mt-3 flex items-center justify-center rounded-full bg-[#f8eee7] font-bold text-primary ${
-                    student.rank === 1
-                      ? "h-20 w-20 text-3xl"
-                      : "h-16 w-16 text-2xl"
-                  }`}
-                >
-
-                  {student.name.charAt(0)}
-
-                </div>
+                <SharedStudentAvatar
+  studentId={student.student}
+  name={student.name}
+  className="h-10 w-10"
+/>
 
                 <h3 className="mt-3 break-words text-sm font-semibold">
                   {student.name}

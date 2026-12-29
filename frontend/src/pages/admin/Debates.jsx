@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 
 import {
+  useSearchParams,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+
+import {
   MessagesSquare,
   CalendarDays,
   Clock,
@@ -11,6 +17,7 @@ import {
   LoaderCircle,
   Inbox,
   AlertCircle,
+  X,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -25,17 +32,97 @@ import {
 } from "../../services/debateService";
 
 export default function Debates() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const focusId = searchParams.get("focus") || "";
+  const globalQuery = searchParams.get("q") || "";
+
   const [debates, setDebates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(globalQuery);
   const [status, setStatus] = useState("all");
 
   const [modal, setModal] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
 
-  // Fetch debates
+  // ==========================================
+  // TOPIC LIBRARY INTEGRATION
+  // ==========================================
+
+  useEffect(() => {
+    const draft = location.state?.topicDraft;
+
+    if (!draft || typeof draft.title !== "string") {
+      return;
+    }
+
+    setModal({
+      mode: "create",
+      initialTopic: {
+        title: draft.title,
+        description:
+          typeof draft.description === "string"
+            ? draft.description
+            : "",
+      },
+    });
+
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      },
+      {
+        replace: true,
+        state: null,
+      }
+    );
+  }, [
+    location.state,
+    location.pathname,
+    location.search,
+    location.hash,
+    navigate,
+  ]);
+
+  // ==========================================
+  // GLOBAL SEARCH INTEGRATION
+  // ==========================================
+
+  useEffect(() => {
+    if (focusId || globalQuery) {
+      setSearch(globalQuery);
+      setStatus("all");
+    }
+  }, [focusId, globalQuery]);
+
+  const clearGlobalFocus = () => {
+    if (!focusId && !globalQuery) return;
+
+    const params = new URLSearchParams(searchParams);
+
+    params.delete("focus");
+    params.delete("q");
+
+    setSearchParams(params, { replace: true });
+  };
+
+  const clearSelection = () => {
+    setSearch("");
+    setStatus("all");
+    clearGlobalFocus();
+  };
+
+  // ==========================================
+  // FETCH DEBATES
+  // ==========================================
+
   const fetchDebates = async () => {
     try {
       setLoading(true);
@@ -60,7 +147,26 @@ export default function Debates() {
     fetchDebates();
   }, []);
 
-  // Statistics
+  // Scroll to selected debate
+  useEffect(() => {
+    if (!focusId || loading || error) return;
+
+    const frame = requestAnimationFrame(() => {
+      document
+        .getElementById(`debate-${focusId}`)
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [focusId, loading, error, debates]);
+
+  // ==========================================
+  // STATISTICS
+  // ==========================================
+
   const upcoming = debates.filter(
     (debate) => debate.status === "upcoming"
   ).length;
@@ -100,8 +206,15 @@ export default function Debates() {
     },
   ];
 
-  // Search and filter
+  // ==========================================
+  // SEARCH AND FILTER
+  // ==========================================
+
   const filteredDebates = debates.filter((debate) => {
+    if (focusId) {
+      return String(debate._id) === focusId;
+    }
+
     const query = search.trim().toLowerCase();
 
     const matchesSearch =
@@ -116,7 +229,10 @@ export default function Debates() {
     return matchesSearch && matchesStatus;
   });
 
-  // Update status
+  // ==========================================
+  // UPDATE DEBATE STATUS
+  // ==========================================
+
   const handleStatusChange = async (debate, newStatus) => {
     if (updatingId) return;
 
@@ -160,6 +276,7 @@ export default function Debates() {
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 
         <div>
+
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Manage Debates
           </h1>
@@ -167,6 +284,7 @@ export default function Debates() {
           <p className="mt-2 text-sm text-muted">
             Create, schedule and manage daily debates.
           </p>
+
         </div>
 
         <button
@@ -195,7 +313,7 @@ export default function Debates() {
       </section>
 
       {/* Search and Filters */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-4 sm:flex-row">
+      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row">
 
         <div className="relative flex-1">
 
@@ -209,8 +327,11 @@ export default function Debates() {
             aria-label="Search debates"
             placeholder="Search debate topics..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-border py-3 pl-11 pr-4 text-sm outline-none focus:border-primary"
+            onChange={(event) => {
+              setSearch(event.target.value);
+              clearGlobalFocus();
+            }}
+            className="w-full rounded-xl border border-border bg-surface py-3 pl-11 pr-4 text-sm outline-none focus:border-primary"
           />
 
         </div>
@@ -218,8 +339,11 @@ export default function Debates() {
         <select
           aria-label="Filter debate status"
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="rounded-xl border border-border bg-white px-4 py-3 text-sm outline-none focus:border-primary"
+          onChange={(event) => {
+            setStatus(event.target.value);
+            clearGlobalFocus();
+          }}
+          className="rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
         >
           <option value="all">All Status</option>
           <option value="upcoming">Upcoming</option>
@@ -242,10 +366,32 @@ export default function Debates() {
 
       </section>
 
+      {/* Global Search Selection */}
+      {focusId && (
+
+        <section className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-5 py-3">
+
+          <p className="text-xs font-semibold text-primary">
+            Showing selected debate
+          </p>
+
+          <button
+            type="button"
+            onClick={clearSelection}
+            className="flex items-center gap-1.5 text-xs font-semibold text-primary"
+          >
+            <X size={16} />
+            Clear selection
+          </button>
+
+        </section>
+
+      )}
+
       {/* Debate Records */}
       {loading ? (
 
-        <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-white">
+        <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-surface">
 
           <LoaderCircle
             size={32}
@@ -260,7 +406,7 @@ export default function Debates() {
 
       ) : error ? (
 
-        <div className="flex min-h-72 flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-white p-6 text-center">
+        <div className="flex min-h-72 flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-surface p-6 text-center">
 
           <AlertCircle
             size={35}
@@ -282,10 +428,12 @@ export default function Debates() {
 
       ) : filteredDebates.length === 0 ? (
 
-        <div className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-border bg-white p-6 text-center">
+        <div className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-border bg-surface p-6 text-center">
 
           <div className="mb-4 rounded-2xl bg-background p-5">
+
             <Inbox size={36} className="text-muted" />
+
           </div>
 
           <h3 className="text-lg font-semibold">
@@ -317,18 +465,29 @@ export default function Debates() {
 
           {filteredDebates.map((debate) => (
 
-            <DebateCard
+            <div
               key={debate._id}
-              debate={debate}
-              updating={updatingId === debate._id}
-              onEdit={(selectedDebate) =>
-                setModal({
-                  mode: "edit",
-                  debate: selectedDebate,
-                })
-              }
-              onStatusChange={handleStatusChange}
-            />
+              id={`debate-${debate._id}`}
+              className={`min-w-0 rounded-2xl ${
+                String(debate._id) === focusId
+                  ? "ring-2 ring-primary"
+                  : ""
+              }`}
+            >
+
+              <DebateCard
+                debate={debate}
+                updating={updatingId === debate._id}
+                onEdit={(selectedDebate) =>
+                  setModal({
+                    mode: "edit",
+                    debate: selectedDebate,
+                  })
+                }
+                onStatusChange={handleStatusChange}
+              />
+
+            </div>
 
           ))}
 
@@ -337,19 +496,24 @@ export default function Debates() {
       )}
 
       {!loading && !error && (
+
         <p className="text-xs text-muted">
           Showing {filteredDebates.length} of{" "}
           {debates.length} debates
         </p>
+
       )}
 
       {/* Create/Edit Modal */}
       {modal && (
+
         <DebateModal
           debate={modal.debate}
+          initialTopic={modal.initialTopic}
           onClose={() => setModal(null)}
           onSuccess={fetchDebates}
         />
+
       )}
 
     </div>

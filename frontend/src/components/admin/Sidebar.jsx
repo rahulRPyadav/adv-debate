@@ -6,6 +6,8 @@ import {
   Users,
   MessageCircle,
   Shuffle,
+  CalendarDays,
+  BookOpen,
   CalendarCheck,
   ClipboardCheck,
   Trophy,
@@ -22,6 +24,8 @@ const menuItems = [
   { name: "Dashboard", path: "dashboard", icon: LayoutDashboard },
   { name: "Students", path: "students", icon: Users },
   { name: "Debates", path: "debates", icon: MessageCircle },
+  { name: "Calendar", path: "calendar", icon: CalendarDays },
+  { name: "Topic Library", path: "topics", icon: BookOpen },
   { name: "Team Generator", path: "teams", icon: Shuffle },
   { name: "Attendance", path: "attendance", icon: CalendarCheck },
   { name: "Evaluation", path: "evaluation", icon: ClipboardCheck },
@@ -59,6 +63,7 @@ export default function Sidebar({ isOpen, onClose }) {
             <h1 className="text-base font-bold">
               RP DebateHub
             </h1>
+
             <p className="text-xs text-muted">
               Admin workspace
             </p>
@@ -110,6 +115,7 @@ export default function Sidebar({ isOpen, onClose }) {
             <p className="truncate text-sm font-semibold">
               {user?.name}
             </p>
+
             <p className="text-xs text-muted">
               Admin account
             </p>

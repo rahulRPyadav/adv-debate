@@ -3,9 +3,14 @@ import { randomInt } from "node:crypto";
 
 import Debate from "../models/Debate.js";
 import User from "../models/User.js";
+import Result from "../models/Result.js";
+
 import { createNotifications } from "../utils/createNotification.js";
 
-// Fisher-Yates shuffle algorithm
+// ==========================================
+// FISHER-YATES SHUFFLE
+// ==========================================
+
 const shuffleArray = (array) => {
   const shuffled = [...array];
 
@@ -21,7 +26,13 @@ const shuffleArray = (array) => {
   return shuffled;
 };
 
-// Populate team members
+const roundScore = (value) =>
+  Math.round(value * 100) / 100;
+
+// ==========================================
+// POPULATE TEAM MEMBERS
+// ==========================================
+
 const populateTeams = (query) => {
   return query
     .populate("teamA", "name email studentId isActive")
@@ -32,7 +43,10 @@ const populateTeams = (query) => {
     );
 };
 
-// Check active participants
+// ==========================================
+// VALIDATE PARTICIPANTS
+// ==========================================
+
 const validateParticipants = async (participants) => {
   const count = await User.countDocuments({
     _id: { $in: participants },
@@ -43,7 +57,393 @@ const validateParticipants = async (participants) => {
   return count === participants.length;
 };
 
-// Get saved teams
+// ==========================================
+// GET STUDENT PERFORMANCE HISTORY
+// ==========================================
+
+const getPerformanceHistory = async (
+  students,
+  currentDebateId
+) => {
+  const studentIds = students.map(
+    (student) => student._id
+  );
+
+  const records = await Result.aggregate([
+    {
+      $match: {
+        debate: { $ne: currentDebateId },
+        publishedAt: {
+          $type: "date",
+          $lte: new Date(),
+        },
+        "rankings.student": {
+          $in: studentIds,
+        },
+      },
+    },
+    {
+      $unwind: "$rankings",
+    },
+    {
+      $match: {
+        "rankings.student": {
+          $in: studentIds,
+        },
+        "rankings.totalScore": {
+          $type: "number",
+          $gte: 0,
+          $lte: 100,
+        },
+      },
+    },
+    {
+      $group: {
+        _id: "$rankings.student",
+
+        averageScore: {
+          $avg: "$rankings.totalScore",
+        },
+
+        debatesPlayed: {
+          $sum: 1,
+        },
+      },
+    },
+  ]);
+
+  return new Map(
+    records.map((record) => [
+      String(record._id),
+      {
+        averageScore: roundScore(record.averageScore),
+        debatesPlayed: record.debatesPlayed,
+      },
+    ])
+  );
+};
+
+// ==========================================
+// RANDOM TEAM GENERATION
+// ==========================================
+
+const generateRandomTeams = (students) => {
+  const shuffled = shuffleArray(students);
+
+  const middle = Math.ceil(shuffled.length / 2);
+
+  return {
+    teamA: shuffled.slice(0, middle),
+    teamB: shuffled.slice(middle),
+  };
+};
+
+// ==========================================
+// SMART TEAM OPTIMIZATION
+// ==========================================
+
+const optimizeTeams = (teamA, teamB) => {
+  const score = (student) =>
+    student.performance.estimatedScore;
+
+  let totalA = teamA.reduce(
+    (sum, student) => sum + score(student),
+    0
+  );
+
+  let totalB = teamB.reduce(
+    (sum, student) => sum + score(student),
+    0
+  );
+
+  const averageDifference = (a, b) =>
+    Math.abs(
+      a / teamA.length - b / teamB.length
+    );
+
+  let checks = 0;
+  const maxChecks = 100000;
+
+  // Improve balance by swapping students.
+  for (let pass = 0; pass < 8; pass++) {
+    let bestSwap = null;
+
+    let bestDifference = averageDifference(
+      totalA,
+      totalB
+    );
+
+    if (bestDifference < 0.005) break;
+
+    for (
+      let i = 0;
+      i < teamA.length && checks < maxChecks;
+      i++
+    ) {
+      for (
+        let j = 0;
+        j < teamB.length && checks < maxChecks;
+        j++
+      ) {
+        checks++;
+
+        const change =
+          score(teamB[j]) - score(teamA[i]);
+
+        const newTotalA = totalA + change;
+        const newTotalB = totalB - change;
+
+        const difference = averageDifference(
+          newTotalA,
+          newTotalB
+        );
+
+        if (difference < bestDifference - 0.000001) {
+          bestDifference = difference;
+
+          bestSwap = {
+            i,
+            j,
+            newTotalA,
+            newTotalB,
+          };
+        }
+      }
+    }
+
+    if (!bestSwap) break;
+
+    const { i, j, newTotalA, newTotalB } =
+      bestSwap;
+
+    [teamA[i], teamB[j]] = [
+      teamB[j],
+      teamA[i],
+    ];
+
+    totalA = newTotalA;
+    totalB = newTotalB;
+
+    if (checks >= maxChecks) break;
+  }
+
+  return {
+    teamA,
+    teamB,
+  };
+};
+
+// ==========================================
+// SMART BALANCED TEAMS
+// ==========================================
+
+const generateSmartTeams = async (
+  students,
+  debateId
+) => {
+  const history = await getPerformanceHistory(
+    students,
+    debateId
+  );
+
+  const knownScores = [...history.values()].map(
+    (record) => record.averageScore
+  );
+
+  const hasHistory = knownScores.length > 0;
+
+  // Estimate for students without previous results.
+  const fallbackScore = hasHistory
+    ? roundScore(
+        knownScores.reduce(
+          (sum, score) => sum + score,
+          0
+        ) / knownScores.length
+      )
+    : 50;
+
+  const scoredStudents = students.map((student) => {
+    const record = history.get(
+      String(student._id)
+    );
+
+    return {
+      ...student,
+
+      performance: {
+        averageScore:
+          record?.averageScore ?? null,
+
+        debatesPlayed:
+          record?.debatesPlayed ?? 0,
+
+        estimatedScore:
+          record?.averageScore ?? fallbackScore,
+
+        isEstimated: !record,
+      },
+    };
+  });
+
+  let teamA = [];
+  let teamB = [];
+
+  // No performance history: use random teams.
+  if (!hasHistory) {
+    const randomTeams =
+      generateRandomTeams(scoredStudents);
+
+    teamA = randomTeams.teamA;
+    teamB = randomTeams.teamB;
+  } else {
+    // Shuffle first so equally scored students
+    // are not always assigned to the same team.
+    const sorted = shuffleArray(scoredStudents).sort(
+      (a, b) =>
+        b.performance.estimatedScore -
+        a.performance.estimatedScore
+    );
+
+    const capacityA = Math.ceil(sorted.length / 2);
+    const capacityB = Math.floor(sorted.length / 2);
+
+    let totalA = 0;
+    let totalB = 0;
+
+    const projectedDifference = (
+      sumA,
+      sumB,
+      countA,
+      countB
+    ) => {
+      const projectedA =
+        (
+          sumA +
+          (capacityA - countA) * fallbackScore
+        ) / capacityA;
+
+      const projectedB =
+        (
+          sumB +
+          (capacityB - countB) * fallbackScore
+        ) / capacityB;
+
+      return Math.abs(projectedA - projectedB);
+    };
+
+    for (const student of sorted) {
+      const score =
+        student.performance.estimatedScore;
+
+      let assignToA;
+
+      if (teamA.length >= capacityA) {
+        assignToA = false;
+      } else if (teamB.length >= capacityB) {
+        assignToA = true;
+      } else {
+        const differenceA = projectedDifference(
+          totalA + score,
+          totalB,
+          teamA.length + 1,
+          teamB.length
+        );
+
+        const differenceB = projectedDifference(
+          totalA,
+          totalB + score,
+          teamA.length,
+          teamB.length + 1
+        );
+
+        assignToA =
+          Math.abs(differenceA - differenceB) < 0.000001
+            ? randomInt(2) === 0
+            : differenceA < differenceB;
+      }
+
+      if (assignToA) {
+        teamA.push(student);
+        totalA += score;
+      } else {
+        teamB.push(student);
+        totalB += score;
+      }
+    }
+
+    const optimized = optimizeTeams(
+      teamA,
+      teamB
+    );
+
+    teamA = optimized.teamA;
+    teamB = optimized.teamB;
+  }
+
+  // ==========================================
+  // TEAM BALANCE STATISTICS
+  // ==========================================
+
+  const summarizeTeam = (team) => {
+    const totalScore = team.reduce(
+      (sum, student) =>
+        sum + student.performance.estimatedScore,
+      0
+    );
+
+    return {
+      totalStudents: team.length,
+
+      averageScore: roundScore(
+        totalScore / team.length
+      ),
+
+      experiencedStudents: team.filter(
+        (student) =>
+          student.performance.debatesPlayed > 0
+      ).length,
+
+      newStudents: team.filter(
+        (student) =>
+          student.performance.isEstimated
+      ).length,
+    };
+  };
+
+  const statsA = summarizeTeam(teamA);
+  const statsB = summarizeTeam(teamB);
+
+  return {
+    teamA,
+    teamB,
+
+    balance: {
+      teamA: statsA,
+      teamB: statsB,
+
+      scoreDifference: roundScore(
+        Math.abs(
+          statsA.averageScore -
+          statsB.averageScore
+        )
+      ),
+
+      hasHistory,
+
+      studentsWithHistory: history.size,
+
+      studentsWithoutHistory:
+        students.length - history.size,
+
+      fallbackScore,
+    },
+  };
+};
+
+// ==========================================
+// GET SAVED TEAMS
+// ==========================================
+
 export const getTeams = async (req, res) => {
   try {
     const debate = await populateTeams(
@@ -57,25 +457,41 @@ export const getTeams = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       debate,
     });
-
   } catch (error) {
     console.error(error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Unable to fetch teams",
     });
   }
 };
 
-// Generate random team preview
+// ==========================================
+// GENERATE TEAM PREVIEW
+// ==========================================
+
 export const generateTeams = async (req, res) => {
   try {
-    const debate = await Debate.findById(req.params.id);
+    const mode =
+      req.body?.mode === undefined
+        ? "random"
+        : req.body.mode;
+
+    if (!["random", "smart"].includes(mode)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid team generation mode",
+      });
+    }
+
+    const debate = await Debate.findById(
+      req.params.id
+    );
 
     if (!debate) {
       return res.status(404).json({
@@ -87,14 +503,16 @@ export const generateTeams = async (req, res) => {
     if (debate.status !== "upcoming") {
       return res.status(400).json({
         success: false,
-        message: "Teams can only be generated for upcoming debates",
+        message:
+          "Teams can only be generated for upcoming debates",
       });
     }
 
     if (debate.participants.length < 2) {
       return res.status(400).json({
         success: false,
-        message: "At least two participants are required",
+        message:
+          "At least two participants are required",
       });
     }
 
@@ -102,45 +520,71 @@ export const generateTeams = async (req, res) => {
       _id: { $in: debate.participants },
       role: "student",
       isActive: true,
-    }).select("name email studentId isActive");
+    })
+      .select("name email studentId isActive")
+      .lean();
 
     if (students.length !== debate.participants.length) {
       return res.status(400).json({
         success: false,
-        message: "Remove inactive participants before generating teams",
+        message:
+          "Remove inactive participants before generating teams",
       });
     }
 
-    const shuffled = shuffleArray(students);
+    const generated =
+      mode === "smart"
+        ? await generateSmartTeams(
+            students,
+            debate._id
+          )
+        : generateRandomTeams(students);
 
-    const middle = Math.ceil(shuffled.length / 2);
+    const usedRandomFallback =
+      mode === "smart" &&
+      !generated.balance?.hasHistory;
 
-    const teamA = shuffled.slice(0, middle);
-    const teamB = shuffled.slice(middle);
-
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Teams generated successfully",
-      teamA,
-      teamB,
+
+      message: usedRandomFallback
+        ? "No performance history found. Random teams generated."
+        : mode === "smart"
+        ? "Smart teams generated successfully"
+        : "Random teams generated successfully",
+
+      mode,
+
+      effectiveMode: usedRandomFallback
+        ? "random"
+        : mode,
+
+      teamA: generated.teamA,
+      teamB: generated.teamB,
+
+      balance: generated.balance || null,
+
       totalParticipants: students.length,
+
       saved: false,
     });
-
   } catch (error) {
     console.error(error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Unable to generate teams",
     });
   }
 };
 
-// Save generated or manually adjusted teams
+// ==========================================
+// SAVE GENERATED OR MANUAL TEAMS
+// ==========================================
+
 export const saveTeams = async (req, res) => {
   try {
-    const { teamA, teamB } = req.body;
+    const { teamA, teamB } = req.body || {};
 
     if (
       !Array.isArray(teamA) ||
@@ -187,7 +631,9 @@ export const saveTeams = async (req, res) => {
       ...normalizedB,
     ];
 
-    const uniqueMembers = new Set(normalizedMembers);
+    const uniqueMembers = new Set(
+      normalizedMembers
+    );
 
     if (uniqueMembers.size !== normalizedMembers.length) {
       return res.status(400).json({
@@ -199,11 +645,14 @@ export const saveTeams = async (req, res) => {
     if (Math.abs(teamA.length - teamB.length) > 1) {
       return res.status(400).json({
         success: false,
-        message: "Teams must have balanced student counts",
+        message:
+          "Teams must have balanced student counts",
       });
     }
 
-    const debate = await Debate.findById(req.params.id);
+    const debate = await Debate.findById(
+      req.params.id
+    );
 
     if (!debate) {
       return res.status(404).json({
@@ -231,7 +680,8 @@ export const saveTeams = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Teams must include every selected participant exactly once",
+        message:
+          "Teams must include every selected participant exactly once",
       });
     }
 
@@ -242,7 +692,8 @@ export const saveTeams = async (req, res) => {
     if (!valid) {
       return res.status(400).json({
         success: false,
-        message: "One or more participants are inactive",
+        message:
+          "One or more participants are inactive",
       });
     }
 
@@ -275,9 +726,15 @@ export const saveTeams = async (req, res) => {
       });
     }
 
-    // Avoid duplicate alerts when identical team assignments are saved.
-    const oldA = new Set(debate.teamA.map((id) => id.toString()));
-    const oldB = new Set(debate.teamB.map((id) => id.toString()));
+    // Avoid duplicate notifications.
+    const oldA = new Set(
+      debate.teamA.map((id) => id.toString())
+    );
+
+    const oldB = new Set(
+      debate.teamB.map((id) => id.toString())
+    );
+
     const changed =
       !debate.teamsGenerated ||
       oldA.size !== normalizedA.length ||
@@ -294,8 +751,12 @@ export const saveTeams = async (req, res) => {
         message: `You are assigned to Team A for "${updatedDebate.topic}". Check your team details.`,
         debate: updatedDebate._id,
       }).catch((error) => {
-        console.error("Automatic notification:", error.message);
+        console.error(
+          "Automatic notification:",
+          error.message
+        );
       });
+
       await createNotifications({
         recipients: normalizedB,
         sender: req.user._id,
@@ -304,32 +765,42 @@ export const saveTeams = async (req, res) => {
         message: `You are assigned to Team B for "${updatedDebate.topic}". Check your team details.`,
         debate: updatedDebate._id,
       }).catch((error) => {
-        console.error("Automatic notification:", error.message);
+        console.error(
+          "Automatic notification:",
+          error.message
+        );
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Teams saved successfully",
       debate: updatedDebate,
     });
-
   } catch (error) {
     console.error(error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Unable to save teams",
     });
   }
 };
 
-// Reset saved teams
+// ==========================================
+// RESET SAVED TEAMS
+// ==========================================
+
 export const resetTeams = async (req, res) => {
   try {
-    const previousDebate = await Debate.findById(req.params.id);
+    const previousDebate = await Debate.findById(
+      req.params.id
+    );
 
-    if (!previousDebate || previousDebate.status !== "upcoming") {
+    if (
+      !previousDebate ||
+      previousDebate.status !== "upcoming"
+    ) {
       return res.status(404).json({
         success: false,
         message: "Upcoming debate not found",
@@ -371,20 +842,22 @@ export const resetTeams = async (req, res) => {
         message: `Team assignments for "${debate.topic}" have been reset. Wait for the new teams to be assigned.`,
         debate: debate._id,
       }).catch((error) => {
-        console.error("Automatic notification:", error.message);
+        console.error(
+          "Automatic notification:",
+          error.message
+        );
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Teams reset successfully",
       debate,
     });
-
   } catch (error) {
     console.error(error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Unable to reset teams",
     });

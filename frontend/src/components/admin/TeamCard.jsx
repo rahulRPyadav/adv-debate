@@ -3,7 +3,10 @@ import {
   ArrowLeftRight,
   UserRound,
   LockKeyhole,
+  ChartNoAxesCombined,
 } from "lucide-react";
+
+import SharedStudentAvatar from "../common/SharedStudentAvatar";
 
 export default function TeamCard({
   team,
@@ -17,30 +20,31 @@ export default function TeamCard({
   const colors = isTeamA
     ? {
         text: "text-blue-600",
-        background: "bg-blue-50",
-        selected: "border-blue-500 bg-blue-50",
+        background: "bg-blue-500/10",
+        selected: "border-blue-500 bg-blue-500/10",
       }
     : {
         text: "text-primary",
-        background: "bg-[#f8eee7]",
-        selected: "border-primary bg-[#f8eee7]",
+        background: "bg-primary/10",
+        selected: "border-primary bg-primary/10",
       };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+    <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
 
       {/* Team Header */}
-      <div className="flex items-center justify-between border-b border-border p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
 
         <div className="flex items-center gap-3">
 
           <div
-            className={`flex h-12 w-12 items-center justify-center rounded-xl ${colors.background} ${colors.text}`}
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${colors.background} ${colors.text}`}
           >
             <Users size={24} />
           </div>
 
           <div>
+
             <h2 className={`text-lg font-bold ${colors.text}`}>
               Team {team}
             </h2>
@@ -48,6 +52,7 @@ export default function TeamCard({
             <p className="mt-1 text-xs text-muted">
               {isTeamA ? "For the Topic" : "Against the Topic"}
             </p>
+
           </div>
 
         </div>
@@ -83,30 +88,45 @@ export default function TeamCard({
               selected?.team === team &&
               selected?.id === student._id;
 
+            const performance = student.performance;
+
+            const hasPerformanceHistory =
+              Number.isFinite(performance?.averageScore) &&
+              performance.debatesPlayed > 0;
+
             return (
               <button
                 type="button"
                 key={student._id}
                 disabled={disabled}
                 aria-pressed={isSelected}
-                onClick={() => onSelect(team, student._id)}
+                onClick={() =>
+                  onSelect(team, student._id)
+                }
                 className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
                   isSelected
                     ? colors.selected
                     : "border-border bg-background hover:border-primary/40"
-                } ${disabled ? "cursor-default" : "cursor-pointer"}`}
+                } ${
+                  disabled
+                    ? "cursor-default"
+                    : "cursor-pointer"
+                }`}
               >
 
-                <span className="text-xs font-medium text-muted">
+                {/* Student Number */}
+                <span className="shrink-0 text-xs font-medium text-muted">
                   {String(index + 1).padStart(2, "0")}
                 </span>
 
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${colors.background} ${colors.text}`}
-                >
-                  {student.name.charAt(0).toUpperCase()}
-                </div>
+                {/* Student Profile Photo */}
+                <SharedStudentAvatar
+                  studentId={student._id}
+                  name={student.name}
+                  className="h-10 w-10 shrink-0 text-sm"
+                />
 
+                {/* Student Information */}
                 <div className="min-w-0 flex-1">
 
                   <p className="truncate text-sm font-semibold">
@@ -117,20 +137,67 @@ export default function TeamCard({
                     {student.studentId || "Student"}
                   </p>
 
+                  {/* Performance History */}
+                  {performance && (
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+
+                      {hasPerformanceHistory ? (
+
+                        <>
+
+                          <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">
+
+                            <ChartNoAxesCombined size={12} />
+
+                            Avg:{" "}
+                            {performance.averageScore.toFixed(2)}
+                            /100
+
+                          </span>
+
+                          <span className="text-[10px] text-muted">
+                            {performance.debatesPlayed}{" "}
+                            {performance.debatesPlayed === 1
+                              ? "Result"
+                              : "Results"}
+                          </span>
+
+                        </>
+
+                      ) : (
+
+                        <span className="rounded-md border border-border bg-surface px-2 py-1 text-[10px] font-medium text-muted">
+                          No Performance History
+                        </span>
+
+                      )}
+
+                    </div>
+
+                  )}
+
+                  {/* Inactive Status */}
                   {student.isActive === false && (
+
                     <p className="mt-1 text-xs text-danger">
                       Inactive
                     </p>
+
                   )}
 
                 </div>
 
+                {/* Swap or Lock Icon */}
                 {disabled ? (
+
                   <LockKeyhole
                     size={15}
                     className="shrink-0 text-muted"
                   />
+
                 ) : (
+
                   <ArrowLeftRight
                     size={16}
                     className={`shrink-0 ${
@@ -139,6 +206,7 @@ export default function TeamCard({
                         : "text-muted"
                     }`}
                   />
+
                 )}
 
               </button>

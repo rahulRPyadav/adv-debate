@@ -6,6 +6,7 @@ import {
   Clock,
   Users,
 } from "lucide-react";
+import SharedStudentAvatar from "../common/SharedStudentAvatar";
 
 export const formatDate = (date) =>
   date ? String(date).slice(0, 10).split("-").reverse().join("/") : "—";
@@ -185,9 +186,11 @@ export function TeamDetails({ debate }) {
             key={member._id}
             className="flex items-center gap-3 rounded-xl bg-background p-3"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white font-semibold text-primary">
-              {member.name?.charAt(0)}
-            </div>
+            <SharedStudentAvatar
+  studentId={member._id}
+  name={member.name}
+  className="h-9 w-9"
+/>
 
             <div>
               <p className="text-sm font-medium">

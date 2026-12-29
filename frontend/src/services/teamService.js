@@ -7,10 +7,14 @@ export const getTeams = async (debateId) => {
   return response.data;
 };
 
-// Generate random teams
-export const generateTeams = async (debateId) => {
+// Generate random or smart teams
+export const generateTeams = async (
+  debateId,
+  mode = "random"
+) => {
   const response = await api.post(
-    `/teams/${debateId}/generate`
+    `/teams/${debateId}/generate`,
+    { mode }
   );
 
   return response.data;
