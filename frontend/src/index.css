@@ -11,6 +11,8 @@
 @theme {
   --color-primary: #c27043;
   --color-primary-hover: #a85c35;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: #f8eee7;
 
   --color-background: #f8f7f4;
   --color-surface: #ffffff;
@@ -37,6 +39,8 @@ html[data-theme="dark"] {
 
   --color-primary: #e29a72;
   --color-primary-hover: #f0ad87;
+  --color-primary-foreground: #141414;
+  --color-primary-soft: #39291f;
 
   --color-background: #141414;
   --color-surface: #202020;
@@ -78,11 +82,29 @@ button:disabled {
 
 ::selection {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-primary-foreground);
 }
 
-html[data-theme="dark"] ::selection {
-  color: #18110d;
+/* ==========================================
+   DYNAMIC ACCENT COLORS
+========================================== */
+
+/* Support older components using fixed accent backgrounds */
+
+html [class~="bg-[#f8eee7]"] {
+  background-color: var(--color-primary-soft);
+}
+
+/* Dynamic primary button text */
+
+html .bg-primary.text-white {
+  color: var(--color-primary-foreground);
+}
+
+/* Legacy checkbox accent */
+
+html [class~="accent-[#c27043]"] {
+  accent-color: var(--color-primary);
 }
 
 /* ==========================================
@@ -93,15 +115,7 @@ html[data-theme="dark"] .bg-white {
   background-color: var(--color-surface);
 }
 
-html[data-theme="dark"] [class~="bg-[#f8eee7]"] {
-  background-color: #39291f;
-}
-
-/* Primary buttons */
-
-html[data-theme="dark"] .bg-primary.text-white {
-  color: #20150f;
-}
+/* Success and danger buttons */
 
 html[data-theme="dark"] .bg-success.text-white {
   color: #102016;

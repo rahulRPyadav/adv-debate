@@ -1,6 +1,10 @@
 import Notification from "../models/Notification.js";
 import mongoose from "mongoose";
 
+import {
+  sendPushNotifications,
+} from "./sendPushNotification.js";
+
 // ==========================================
 // CREATE MULTIPLE NOTIFICATIONS
 // ==========================================
@@ -46,7 +50,19 @@ export const createNotifications = async ({
     })
   );
 
-  return Notification.insertMany(notifications);
+  // Save original in-app notifications
+  const savedNotifications =
+    await Notification.insertMany(notifications);
+
+  // Send mobile push notifications independently
+  void sendPushNotifications(savedNotifications)
+    .catch(() => {
+      console.error(
+        "Background push notification delivery failed"
+      );
+    });
+
+  return savedNotifications;
 };
 
 // ==========================================

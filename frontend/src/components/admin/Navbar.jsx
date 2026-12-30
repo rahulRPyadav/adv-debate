@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import {
   Menu,
   ChevronDown,
   LogOut,
   Settings,
+  Keyboard,
 } from "lucide-react";
 
 import {
@@ -15,9 +16,11 @@ import {
 
 import toast from "react-hot-toast";
 import useAuth from "../../hooks/useAuth";
+
 import NotificationBell from "../notifications/NotificationBell";
 import ThemeToggle from "../common/ThemeToggle";
 import GlobalSearch from "../common/GlobalSearch";
+import KeyboardShortcuts from "../common/KeyboardShortcuts";
 
 export default function Navbar({ onMenuClick }) {
   const { user, logout } = useAuth();
@@ -25,6 +28,7 @@ export default function Navbar({ onMenuClick }) {
   const location = useLocation();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const currentPage = location.pathname
     .split("/")
@@ -35,10 +39,24 @@ export default function Navbar({ onMenuClick }) {
     ? currentPage.charAt(0).toUpperCase() + currentPage.slice(1)
     : "Dashboard";
 
+  const closeAccountMenu = useCallback(() => {
+    setDropdownOpen(false);
+  }, []);
+
+  const handleShortcutsOpen = useCallback((value) => {
+    setShortcutsOpen(value);
+
+    if (value) {
+      setDropdownOpen(false);
+    }
+  }, []);
+
   const handleLogout = async () => {
     try {
       await logout();
+
       toast.success("Logged out successfully");
+
       navigate("/login", { replace: true });
     } catch {
       toast.error("Logout failed");
@@ -69,14 +87,28 @@ export default function Navbar({ onMenuClick }) {
         {/* Global Search */}
         <GlobalSearch role="admin" />
 
+        {/* Keyboard Shortcuts */}
+        <button
+          type="button"
+          onClick={() => handleShortcutsOpen(true)}
+          aria-label="Keyboard shortcuts"
+          aria-haspopup="dialog"
+          title="Keyboard Shortcuts (?)"
+          className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:bg-background hover:text-primary lg:flex"
+        >
+          <Keyboard size={19} />
+        </button>
+
         {/* Dark Mode Toggle */}
         <ThemeToggle />
 
+        {/* Notifications */}
         <NotificationBell
           role="admin"
-          onOpen={() => setDropdownOpen(false)}
+          onOpen={closeAccountMenu}
         />
 
+        {/* Account Menu */}
         <div className="relative">
 
           <button
@@ -85,21 +117,30 @@ export default function Navbar({ onMenuClick }) {
             aria-expanded={dropdownOpen}
             className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-background"
           >
+
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f8eee7] font-semibold text-primary">
+
               {user?.name?.charAt(0).toUpperCase() || "A"}
+
             </div>
 
             <span className="hidden text-sm font-medium sm:block">
               {user?.name}
             </span>
 
-            <ChevronDown size={15} className="text-muted" />
+            <ChevronDown
+              size={15}
+              className="text-muted"
+            />
+
           </button>
 
           {dropdownOpen && (
+
             <div className="absolute right-0 top-full mt-3 w-56 rounded-xl border border-border bg-surface p-2 shadow-lg">
 
               <div className="border-b border-border px-3 py-3">
+
                 <p className="text-sm font-semibold">
                   {user?.name}
                 </p>
@@ -107,16 +148,27 @@ export default function Navbar({ onMenuClick }) {
                 <p className="break-all text-xs text-muted">
                   {user?.email}
                 </p>
+
               </div>
 
               <Link
                 to="/admin/settings"
-                onClick={() => setDropdownOpen(false)}
+                onClick={closeAccountMenu}
                 className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-background"
               >
                 <Settings size={17} />
                 Account settings
               </Link>
+
+              {/* Shortcuts Guide */}
+              <button
+                type="button"
+                onClick={() => handleShortcutsOpen(true)}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-background"
+              >
+                <Keyboard size={17} />
+                Keyboard Shortcuts
+              </button>
 
               <button
                 onClick={handleLogout}
@@ -127,11 +179,21 @@ export default function Navbar({ onMenuClick }) {
               </button>
 
             </div>
+
           )}
 
         </div>
 
       </div>
+
+      {/* Keyboard Shortcuts Controller */}
+      <KeyboardShortcuts
+        role="admin"
+        open={shortcutsOpen}
+        onOpenChange={handleShortcutsOpen}
+        onNavigate={closeAccountMenu}
+      />
+
     </header>
   );
 }

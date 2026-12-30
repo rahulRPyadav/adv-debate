@@ -19,6 +19,19 @@ const emptyResults = {
   results: [],
 };
 
+// Prevent overlapping dialogs
+const hasOtherOpenDialog = (currentDialog) => {
+  const dialogs = document.querySelectorAll(
+    "dialog[open], [role='dialog'], [role='alertdialog']"
+  );
+
+  return Array.from(dialogs).some(
+    (dialog) =>
+      dialog !== currentDialog &&
+      dialog.getClientRects().length > 0
+  );
+};
+
 export default function GlobalSearch({ role }) {
   const navigate = useNavigate();
 
@@ -39,19 +52,51 @@ export default function GlobalSearch({ role }) {
     setError("");
   };
 
-  // Keyboard shortcut: Ctrl + K / Command + K
+  // ==========================================
+  // KEYBOARD SHORTCUT
+  // ==========================================
+
   useEffect(() => {
     const handleKeyDown = (event) => {
+
       if (
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === "k"
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.altKey ||
+        event.shiftKey
       ) {
-        event.preventDefault();
-        setOpen(true);
+        return;
       }
+
+      const isSearchShortcut =
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k";
+
+      if (!isSearchShortcut) {
+        return;
+      }
+
+      // Do not open search over another modal
+      if (hasOtherOpenDialog(dialogRef.current)) {
+        return;
+      }
+
+      event.preventDefault();
+
+      // Focus search input if already open
+      if (dialogRef.current?.open) {
+        inputRef.current?.focus();
+        return;
+      }
+
+      setOpen(true);
     };
 
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
 
     return () => {
       document.removeEventListener(
@@ -61,7 +106,10 @@ export default function GlobalSearch({ role }) {
     };
   }, []);
 
-  // Open and close modal
+  // ==========================================
+  // OPEN / CLOSE MODAL
+  // ==========================================
+
   useEffect(() => {
     const dialog = dialogRef.current;
 
@@ -77,7 +125,10 @@ export default function GlobalSearch({ role }) {
     }
   }, [open]);
 
-  // Debounced search
+  // ==========================================
+  // DEBOUNCED SEARCH
+  // ==========================================
+
   useEffect(() => {
     const value = query.trim();
 
@@ -108,6 +159,7 @@ export default function GlobalSearch({ role }) {
             results: response.results || [],
           });
         }
+
       } catch (error) {
         if (!controller.signal.aborted) {
           setError(
@@ -115,6 +167,7 @@ export default function GlobalSearch({ role }) {
               "Unable to search"
           );
         }
+
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -128,8 +181,13 @@ export default function GlobalSearch({ role }) {
     };
   }, [query, open]);
 
+  // ==========================================
+  // SELECT SEARCH RESULT
+  // ==========================================
+
   const handleSelect = (type, item) => {
-    const base = role === "admin" ? "/admin" : "/student";
+    const base =
+      role === "admin" ? "/admin" : "/student";
 
     const params = new URLSearchParams({
       q: item.name || item.topic || "",
@@ -138,7 +196,7 @@ export default function GlobalSearch({ role }) {
 
     closeSearch();
 
-    navigate(`/${base.slice(1)}/${type}?${params}`);
+    navigate(`${base}/${type}?${params}`);
   };
 
   const groups = [
@@ -166,14 +224,21 @@ export default function GlobalSearch({ role }) {
 
   return (
     <>
+
       {/* Navbar Search Button */}
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (!hasOtherOpenDialog(dialogRef.current)) {
+            setOpen(true);
+          }
+        }}
         aria-label="Global search"
+        aria-haspopup="dialog"
         title="Search (Ctrl / Cmd + K)"
         className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-muted hover:bg-background hover:text-primary"
       >
+
         <Search size={19} />
 
         <span className="hidden text-sm md:inline">
@@ -183,6 +248,7 @@ export default function GlobalSearch({ role }) {
         <kbd className="hidden rounded border border-border px-1.5 py-1 text-[10px] xl:inline">
           ⌘ K
         </kbd>
+
       </button>
 
       {/* Search Modal */}
@@ -200,6 +266,7 @@ export default function GlobalSearch({ role }) {
         }}
         className="fixed left-1/2 top-[10vh] m-0 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-surface text-heading shadow-2xl backdrop:bg-black/50"
       >
+
         <div className="flex items-center gap-3 border-b border-border p-4">
 
           <Search
@@ -231,6 +298,7 @@ export default function GlobalSearch({ role }) {
 
         </div>
 
+        {/* Search Results */}
         <div className="max-h-[55vh] overflow-y-auto p-3">
 
           {query.trim().length < 2 ? (
@@ -242,10 +310,12 @@ export default function GlobalSearch({ role }) {
           ) : loading ? (
 
             <div className="flex justify-center p-8">
+
               <LoaderCircle
                 size={26}
                 className="animate-spin text-primary"
               />
+
             </div>
 
           ) : error ? (
@@ -264,6 +334,7 @@ export default function GlobalSearch({ role }) {
 
             groups.map((group) =>
               group.items.length > 0 && (
+
                 <section
                   key={group.type}
                   className="mb-3 last:mb-0"
@@ -274,6 +345,7 @@ export default function GlobalSearch({ role }) {
                   </h3>
 
                   {group.items.map((item) => (
+
                     <button
                       key={item._id}
                       type="button"
@@ -294,9 +366,13 @@ export default function GlobalSearch({ role }) {
                       ) : (
 
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                          {group.type === "debates"
-                            ? <MessagesSquare size={20} />
-                            : <Trophy size={20} />}
+
+                          {group.type === "debates" ? (
+                            <MessagesSquare size={20} />
+                          ) : (
+                            <Trophy size={20} />
+                          )}
+
                         </div>
 
                       )}
@@ -308,11 +384,13 @@ export default function GlobalSearch({ role }) {
                         </p>
 
                         <p className="mt-1 truncate text-xs capitalize text-muted">
+
                           {item.studentId ||
                             item.status ||
                             (item.publishedAt
                               ? "Published Result"
                               : "Debate Result")}
+
                         </p>
 
                       </div>
@@ -323,9 +401,11 @@ export default function GlobalSearch({ role }) {
                       />
 
                     </button>
+
                   ))}
 
                 </section>
+
               )
             )
 
@@ -333,11 +413,13 @@ export default function GlobalSearch({ role }) {
 
         </div>
 
+        {/* Footer */}
         <div className="border-t border-border px-4 py-3 text-xs text-muted">
           {total} results found · Esc to close
         </div>
 
       </dialog>
+
     </>
   );
 }

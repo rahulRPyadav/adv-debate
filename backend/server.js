@@ -26,6 +26,7 @@ import studentPhotoRoutes from "./routes/studentPhotoRoutes.js";
 import searchRoutes from "./routes/searchRoutes.js";
 import debateTopicRoutes from "./routes/debateTopicRoutes.js";
 import achievementRoutes from "./routes/achievementRoutes.js";
+import pushRoutes from "./routes/pushRoutes.js";
 
 dotenv.config();
 
@@ -61,13 +62,15 @@ app.use(helmet());
 
 if (!isProduction) {
   app.use(
-    cors({
-      origin:
-        process.env.FRONTEND_URL ||
-        "http://localhost:5173",
-      credentials: true,
-    })
-  );
+  cors({
+    origin: [
+      process.env.FRONTEND_URL || "http://localhost:5173",
+      "http://localhost:5173",
+      "http://localhost:4173",
+    ],
+    credentials: true,
+  })
+);
 }
 
 app.use(express.json());
@@ -136,6 +139,8 @@ app.use("/api/search", searchRoutes);
 app.use("/api/debate-topics", debateTopicRoutes);
 
 app.use("/api/achievements", achievementRoutes);
+
+app.use("/api/push", pushRoutes);
 
 
 // ==========================================

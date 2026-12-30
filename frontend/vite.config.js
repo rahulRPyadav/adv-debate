@@ -61,6 +61,9 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
 
+        // Mobile Push Notifications
+        importScripts: ["/push-sw.js"],
+
         globPatterns: [
           "**/*.{js,css,html,ico,png,svg,webp,woff2}",
         ],

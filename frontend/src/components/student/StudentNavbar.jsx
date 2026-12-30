@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import {
   Link,
@@ -11,6 +11,7 @@ import {
   ChevronDown,
   UserRound,
   LogOut,
+  Keyboard,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -19,6 +20,8 @@ import useAuth from "../../hooks/useAuth";
 import NotificationBell from "../notifications/NotificationBell";
 import ThemeToggle from "../common/ThemeToggle";
 import GlobalSearch from "../common/GlobalSearch";
+import KeyboardShortcuts from "../common/KeyboardShortcuts";
+
 import { StudentAvatar } from "./StudentPhoto";
 
 const titles = {
@@ -38,16 +41,31 @@ const titles = {
 
 export default function StudentNavbar({ onMenuClick }) {
   const { user, logout } = useAuth();
+
   const navigate = useNavigate();
   const location = useLocation();
 
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
   const page = location.pathname
     .split("/")
     .filter(Boolean)
     .pop();
+
+  const closeAccountMenu = useCallback(() => {
+    setOpen(false);
+  }, []);
+
+  const handleShortcutsOpen = useCallback((value) => {
+    setShortcutsOpen(value);
+
+    if (value) {
+      setOpen(false);
+    }
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -58,6 +76,7 @@ export default function StudentNavbar({ onMenuClick }) {
       toast.success("Logged out successfully");
 
       navigate("/login", { replace: true });
+
     } catch {
       toast.error("Unable to logout");
     } finally {
@@ -89,13 +108,25 @@ export default function StudentNavbar({ onMenuClick }) {
         {/* Global Search */}
         <GlobalSearch role="student" />
 
+        {/* Keyboard Shortcuts */}
+        <button
+          type="button"
+          onClick={() => handleShortcutsOpen(true)}
+          aria-label="Keyboard shortcuts"
+          aria-haspopup="dialog"
+          title="Keyboard Shortcuts (?)"
+          className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:bg-background hover:text-primary lg:flex"
+        >
+          <Keyboard size={19} />
+        </button>
+
         {/* Dark Mode Toggle */}
         <ThemeToggle />
 
         {/* Notifications */}
         <NotificationBell
           role="student"
-          onOpen={() => setOpen(false)}
+          onOpen={closeAccountMenu}
         />
 
         {/* Student Account */}
@@ -126,22 +157,33 @@ export default function StudentNavbar({ onMenuClick }) {
 
           {open && (
 
-            <div className="absolute right-0 top-12 w-52 rounded-xl border border-border bg-surface p-2 shadow-lg">
+            <div className="absolute right-0 top-12 w-56 rounded-xl border border-border bg-surface p-2 shadow-lg">
 
               <Link
                 to="/student/profile"
-                onClick={() => setOpen(false)}
+                onClick={closeAccountMenu}
                 className="flex items-center gap-3 rounded-lg p-3 text-sm hover:bg-background"
               >
                 <UserRound size={17} />
                 My Profile
               </Link>
 
+              {/* Shortcuts Guide */}
+              <button
+                type="button"
+                onClick={() => handleShortcutsOpen(true)}
+                className="flex w-full items-center gap-3 rounded-lg p-3 text-sm hover:bg-background"
+              >
+                <Keyboard size={17} />
+                Keyboard Shortcuts
+              </button>
+
               <button
                 onClick={handleLogout}
                 disabled={loggingOut}
                 className="flex w-full items-center gap-3 rounded-lg p-3 text-sm text-danger hover:bg-danger/10 disabled:opacity-50"
               >
+
                 <LogOut size={17} />
 
                 {loggingOut
@@ -157,6 +199,14 @@ export default function StudentNavbar({ onMenuClick }) {
         </div>
 
       </div>
+
+      {/* Keyboard Shortcuts Controller */}
+      <KeyboardShortcuts
+        role="student"
+        open={shortcutsOpen}
+        onOpenChange={handleShortcutsOpen}
+        onNavigate={closeAccountMenu}
+      />
 
     </header>
   );
