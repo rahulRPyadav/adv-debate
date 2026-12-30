@@ -1,3 +1,4 @@
+
 import { Link } from "react-router-dom";
 
 import {
@@ -14,6 +15,7 @@ import {
 
 import StatCard from "../../components/admin/StatCard";
 import DashboardCustomizer from "../../components/common/DashboardCustomizer";
+import PushNotificationSettings from "../../components/common/PushNotificationSettings";
 
 import {
   PageHeader,
@@ -404,6 +406,9 @@ export default function Dashboard() {
         description="Every debate is a chance to become better."
         onRefresh={refresh}
       />
+
+      {/* Push Notification Settings */}
+      <PushNotificationSettings />
 
       <DataState {...state}>
 
