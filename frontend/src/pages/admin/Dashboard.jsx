@@ -1,3 +1,4 @@
+
 import { Link } from "react-router-dom";
 
 import {
@@ -14,6 +15,7 @@ import {
   Trophy,
   Clock,
   UserPlus,
+  ChevronRight,
 } from "lucide-react";
 
 import {
@@ -24,22 +26,15 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
-  PieChart,
-  Pie,
-  Cell,
 } from "recharts";
 
 import useAuth from "../../hooks/useAuth";
 import useStudentData from "../../hooks/useStudentData";
 
-import StatCard from "../../components/admin/StatCard";
 import DashboardCustomizer from "../../components/common/DashboardCustomizer";
 
 import {
-  Card,
   DataState,
-  EmptyState,
   StatusBadge,
   formatDate,
   formatTime,
@@ -50,46 +45,183 @@ import {
 } from "../../services/dashboardService";
 
 // ==========================================
-// QUICK ACTIONS
+// CONFIGURATION
 // ==========================================
 
 const quickActions = [
   {
     title: "Create Debate",
-    description: "Schedule a new debate",
     path: "/admin/debates",
     icon: Plus,
+    primary: true,
   },
   {
     title: "Add Student",
-    description: "Manage student accounts",
     path: "/admin/students",
     icon: UserPlus,
   },
   {
     title: "Generate Teams",
-    description: "Create balanced teams",
     path: "/admin/teams",
     icon: Shuffle,
   },
   {
     title: "Mark Attendance",
-    description: "Manage participation",
     path: "/admin/attendance",
     icon: ClipboardCheck,
   },
 ];
 
 const statClass =
-  "col-span-1 md:col-span-2 xl:col-span-4 2xl:col-span-2";
+  "col-span-1 md:col-span-2 xl:col-span-2";
 
 const tooltipStyle = {
   backgroundColor: "var(--color-surface)",
   color: "var(--color-heading)",
-  borderRadius: "12px",
+  borderRadius: "10px",
   border: "1px solid var(--color-border)",
   fontSize: "12px",
 };
+
+const panelClass =
+  "h-full min-w-0 rounded-2xl border border-border bg-surface p-4";
+
+// ==========================================
+// COMPACT STAT CARD
+// ==========================================
+
+function CompactStatCard({
+  title,
+  value,
+  icon: Icon,
+  description,
+}) {
+  return (
+    <div className="flex h-full min-w-0 flex-col rounded-2xl border border-border bg-surface p-3.5 transition hover:border-primary/40">
+
+      <div className="flex items-center gap-2">
+
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+          <Icon size={17} />
+        </div>
+
+        <p className="text-xs font-medium text-muted">
+          {title}
+        </p>
+
+      </div>
+
+      <p className="mt-3 text-2xl font-bold tracking-tight text-heading sm:text-3xl">
+        {value ?? "—"}
+      </p>
+
+      <p className="mt-1 text-[11px] leading-relaxed text-muted">
+        {description}
+      </p>
+
+    </div>
+  );
+}
+
+// ==========================================
+// SECTION HEADER
+// ==========================================
+
+function SectionHeader({ title, path }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+
+      <h2 className="text-sm font-semibold text-heading sm:text-base">
+        {title}
+      </h2>
+
+      {path && (
+        <Link
+          to={path}
+          className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+        >
+          View all
+          <ChevronRight size={14} />
+        </Link>
+      )}
+
+    </div>
+  );
+}
+
+// ==========================================
+// COMPACT EMPTY STATE
+// ==========================================
+
+function CompactEmptyState({
+  icon: Icon,
+  title,
+  description,
+}) {
+  return (
+    <div className="flex min-h-28 flex-col items-center justify-center gap-2 px-3 py-4 text-center">
+
+      <div className="rounded-xl bg-primary-soft p-2.5 text-primary">
+        <Icon size={20} />
+      </div>
+
+      <p className="text-sm font-medium text-heading">
+        {title}
+      </p>
+
+      {description && (
+        <p className="text-xs text-muted">
+          {description}
+        </p>
+      )}
+
+    </div>
+  );
+}
+
+// ==========================================
+// QUICK ACTIONS
+// ==========================================
+
+function QuickActions() {
+  return (
+    <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+
+      {quickActions.map(
+        ({ title, path, icon: Icon, primary }) => (
+          <Link
+            key={path}
+            to={path}
+            className={`group flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-sm font-semibold transition ${
+              primary
+                ? "border-primary bg-primary text-primary-foreground hover:bg-primary-hover"
+                : "border-border bg-surface text-heading hover:border-primary hover:bg-primary-soft"
+            }`}
+          >
+
+            <Icon
+              size={18}
+              className={`shrink-0 ${
+                primary ? "" : "text-primary"
+              }`}
+            />
+
+            <span className="min-w-0 flex-1">
+              {title}
+            </span>
+
+            <ArrowRight
+              size={15}
+              className="hidden shrink-0 transition-transform group-hover:translate-x-0.5 sm:block"
+            />
+
+          </Link>
+        )
+      )}
+
+    </section>
+  );
+}
 
 // ==========================================
 // DEBATE LIST ITEM
@@ -97,287 +229,67 @@ const tooltipStyle = {
 
 function DebateItem({ debate }) {
   return (
-    <div className="flex items-start gap-3 border-b border-border py-4 last:border-b-0">
+    <div className="flex items-start gap-2.5 border-b border-border py-3 last:border-b-0">
 
-      <div className="hidden shrink-0 rounded-xl bg-primary/10 p-3 text-primary sm:block">
-        <MessagesSquare size={20} />
+      <div className="hidden shrink-0 rounded-lg bg-primary-soft p-2 text-primary sm:block">
+        <MessagesSquare size={17} />
       </div>
 
       <div className="min-w-0 flex-1">
 
-        <h3 className="break-words text-sm font-semibold">
+        <h3 className="break-words text-sm font-medium text-heading">
           {debate.topic}
         </h3>
 
-        <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
 
-          <span className="flex items-center gap-1.5">
-            <CalendarDays size={14} />
+          <span className="flex items-center gap-1">
+            <CalendarDays size={12} />
             {formatDate(debate.date)}
           </span>
 
-          <span className="flex items-center gap-1.5">
-            <Clock size={14} />
+          <span className="flex items-center gap-1">
+            <Clock size={12} />
             {formatTime(debate.time)}
           </span>
 
-          <span className="flex items-center gap-1.5">
-            <Users size={14} />
-            {debate.totalParticipants}
+          <span className="flex items-center gap-1">
+            <Users size={12} />
+            {debate.totalParticipants ?? 0}
           </span>
 
         </div>
 
       </div>
 
-      <StatusBadge status={debate.status} />
+      <div className="shrink-0">
+        <StatusBadge status={debate.status} />
+      </div>
 
     </div>
   );
 }
 
 // ==========================================
-// DEBATE ACTIVITY WIDGET
-// ==========================================
-
-function DebateActivity({ data }) {
-  return (
-    <Card className="min-w-0">
-
-      <h2 className="text-lg font-semibold">
-        Debate Activity
-      </h2>
-
-      <p className="mt-1 text-xs text-muted">
-        Scheduled and completed debates over the last 7 days
-      </p>
-
-      <div className="mt-6 h-72 w-full">
-
-        <ResponsiveContainer width="100%" height="100%">
-
-          <BarChart data={data.weeklyActivity}>
-
-            <CartesianGrid
-              strokeDasharray="4 4"
-              vertical={false}
-              stroke="var(--color-border)"
-            />
-
-            <XAxis
-              dataKey="label"
-              tick={{
-                fontSize: 11,
-                fill: "var(--color-muted)",
-              }}
-              axisLine={false}
-              tickLine={false}
-            />
-
-            <YAxis
-              allowDecimals={false}
-              tick={{
-                fontSize: 11,
-                fill: "var(--color-muted)",
-              }}
-              axisLine={false}
-              tickLine={false}
-            />
-
-            <Tooltip
-              cursor={{
-                fill: "var(--color-background)",
-              }}
-              contentStyle={tooltipStyle}
-              labelStyle={{
-                color: "var(--color-heading)",
-              }}
-            />
-
-            <Legend />
-
-            <Bar
-              dataKey="scheduled"
-              name="Scheduled"
-              fill="var(--color-primary)"
-              fillOpacity={0.45}
-              radius={[5, 5, 0, 0]}
-              maxBarSize={28}
-            />
-
-            <Bar
-              dataKey="completed"
-              name="Completed"
-              fill="var(--color-primary)"
-              radius={[5, 5, 0, 0]}
-              maxBarSize={28}
-            />
-
-          </BarChart>
-
-        </ResponsiveContainer>
-
-      </div>
-
-    </Card>
-  );
-}
-
-// ==========================================
-// ATTENDANCE OVERVIEW WIDGET
-// ==========================================
-
-function AttendanceOverview({ data }) {
-  const overview = data.overview;
-
-  const attendanceChartData = [
-    {
-      name: "Present",
-      value: data.attendance.totalPresent,
-      color: "#16a34a",
-    },
-    {
-      name: "Absent",
-      value: data.attendance.totalAbsent,
-      color: "#dc2626",
-    },
-  ];
-
-  return (
-    <Card className="min-w-0">
-
-      <h2 className="text-lg font-semibold">
-        Attendance Overview
-      </h2>
-
-      <p className="mt-1 text-xs text-muted">
-        All marked attendance records
-      </p>
-
-      <div className="relative mt-4 h-56">
-
-        {data.attendance.totalMarked > 0 ? (
-
-          <ResponsiveContainer
-            width="100%"
-            height="100%"
-          >
-
-            <PieChart>
-
-              <Pie
-                data={attendanceChartData}
-                dataKey="value"
-                nameKey="name"
-                innerRadius={65}
-                outerRadius={90}
-                stroke="none"
-                paddingAngle={2}
-              >
-
-                {attendanceChartData.map((item) => (
-                  <Cell
-                    key={item.name}
-                    fill={item.color}
-                  />
-                ))}
-
-              </Pie>
-
-              <Tooltip contentStyle={tooltipStyle} />
-
-            </PieChart>
-
-          </ResponsiveContainer>
-
-        ) : (
-
-          <div className="flex h-full items-center justify-center">
-
-            <div className="h-44 w-44 rounded-full border-[24px] border-border" />
-
-          </div>
-
-        )}
-
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-
-          <p className="text-2xl font-bold">
-
-            {overview.attendanceRate == null
-              ? "—"
-              : `${overview.attendanceRate}%`}
-
-          </p>
-
-          <p className="text-xs text-muted">
-            Attendance
-          </p>
-
-        </div>
-
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-
-        <div className="rounded-xl bg-green-50 p-3">
-
-          <p className="text-xs text-success">
-            Present
-          </p>
-
-          <p className="mt-1 text-xl font-bold text-success">
-            {data.attendance.totalPresent}
-          </p>
-
-        </div>
-
-        <div className="rounded-xl bg-red-50 p-3">
-
-          <p className="text-xs text-danger">
-            Absent
-          </p>
-
-          <p className="mt-1 text-xl font-bold text-danger">
-            {data.attendance.totalAbsent}
-          </p>
-
-        </div>
-
-      </div>
-
-    </Card>
-  );
-}
-
-// ==========================================
-// TODAY'S SCHEDULE WIDGET
+// TODAY'S SCHEDULE
 // ==========================================
 
 function TodaySchedule({ data }) {
+  const debates = data.todaySchedule || [];
+
   return (
-    <Card>
+    <section className={panelClass}>
 
-      <div className="flex items-center justify-between gap-3">
+      <SectionHeader
+        title="Today's Schedule"
+        path="/admin/debates"
+      />
 
-        <h2 className="text-lg font-semibold">
-          Today's Schedule
-        </h2>
+      {debates.length > 0 ? (
 
-        <Link
-          to="/admin/debates"
-          className="text-xs font-medium text-primary"
-        >
-          View All
-        </Link>
+        <div className="mt-2 max-h-48 overflow-y-auto">
 
-      </div>
-
-      {data.todaySchedule.length ? (
-
-        <div className="mt-3">
-
-          {data.todaySchedule.map((debate) => (
+          {debates.map((debate) => (
             <DebateItem
               key={debate._id}
               debate={debate}
@@ -388,153 +300,93 @@ function TodaySchedule({ data }) {
 
       ) : (
 
-        <div className="mt-4">
-
-          <EmptyState
-            title="No Debates Today"
-            description="Today's scheduled debates will appear here."
-          />
-
-        </div>
+        <CompactEmptyState
+          icon={CalendarDays}
+          title="No debates today"
+          description="Your schedule is clear for today."
+        />
 
       )}
 
-    </Card>
+    </section>
   );
 }
 
 // ==========================================
-// PENDING TASKS WIDGET
+// PENDING TASKS
 // ==========================================
 
 function PendingTasks({ data }) {
+  const pending = data.pendingTasks || {};
+
   const tasks = [
     {
       title: "Teams to Generate",
-      value: data.pendingTasks.pendingTeams,
+      value: pending.pendingTeams,
       icon: Shuffle,
       path: "/admin/teams",
     },
     {
       title: "Attendance to Mark",
-      value: data.pendingTasks.pendingAttendance,
+      value: pending.pendingAttendance,
       icon: ClipboardCheck,
       path: "/admin/attendance",
     },
     {
       title: "Pending Evaluations",
-      value: data.pendingTasks.pendingEvaluations,
+      value: pending.pendingEvaluations,
       icon: ClipboardList,
       path: "/admin/evaluation",
     },
     {
       title: "Results Ready to Publish",
-      value: data.pendingTasks.pendingResults,
+      value: pending.pendingResults,
       icon: Trophy,
       path: "/admin/results",
     },
   ];
 
   return (
-    <Card>
+    <section className={panelClass}>
 
-      <h2 className="text-lg font-semibold">
-        Pending Tasks
-      </h2>
+      <SectionHeader title="Pending Tasks" />
 
-      <p className="mt-1 text-xs text-muted">
-        Actions requiring your attention
-      </p>
+      <div className="mt-2 divide-y divide-border">
 
-      <div className="mt-4 space-y-3">
-
-        {tasks.map(({ title, value, icon: Icon, path }) => (
-
-          <Link
-            key={path}
-            to={path}
-            className="flex items-center gap-3 rounded-xl border border-border p-3 transition hover:border-primary"
-          >
-
-            <div className="rounded-lg bg-primary/10 p-2.5 text-primary">
-              <Icon size={20} />
-            </div>
-
-            <p className="flex-1 text-sm font-medium">
-              {title}
-            </p>
-
-            <span
-              className={`text-lg font-bold ${
-                value > 0
-                  ? "text-primary"
-                  : "text-success"
-              }`}
-            >
-              {value}
-            </span>
-
-            <ArrowRight
-              size={16}
-              className="text-muted"
-            />
-
-          </Link>
-
-        ))}
-
-      </div>
-
-    </Card>
-  );
-}
-
-// ==========================================
-// QUICK ACTIONS WIDGET
-// ==========================================
-
-function QuickActions() {
-  return (
-    <section className="space-y-3">
-
-      <h2 className="text-lg font-semibold">
-        Quick Actions
-      </h2>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-
-        {quickActions.map(
-          ({ title, description, path, icon: Icon }) => (
-
+        {tasks.map(
+          ({ title, value, icon: Icon, path }) => (
             <Link
               key={path}
               to={path}
-              className="rounded-2xl border border-border bg-surface p-4 transition hover:border-primary"
+              className="group flex items-center gap-2.5 rounded-lg px-1 py-2 transition hover:bg-background"
             >
 
-              <div className="flex items-center justify-between">
-
-                <div className="rounded-xl bg-primary/10 p-3 text-primary">
-                  <Icon size={22} />
-                </div>
-
-                <ArrowRight
-                  size={17}
-                  className="text-muted"
-                />
-
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                <Icon size={16} />
               </div>
 
-              <h3 className="mt-4 text-sm font-semibold">
+              <p className="min-w-0 flex-1 text-xs font-medium text-heading sm:text-sm">
                 {title}
-              </h3>
-
-              <p className="mt-1 text-xs text-muted">
-                {description}
               </p>
 
-            </Link>
+              <span
+                className={`rounded-lg px-2.5 py-1 text-sm font-semibold ${
+                  value > 0
+                    ? "bg-primary-soft text-primary"
+                    : value === 0
+                      ? "bg-success/10 text-success"
+                      : "bg-background text-muted"
+                }`}
+              >
+                {value ?? "—"}
+              </span>
 
+              <ChevronRight
+                size={15}
+                className="shrink-0 text-muted group-hover:text-primary"
+              />
+
+            </Link>
           )
         )}
 
@@ -545,34 +397,282 @@ function QuickActions() {
 }
 
 // ==========================================
-// RECENT DEBATES WIDGET
+// DEBATE ACTIVITY CHART
 // ==========================================
 
-function RecentDebates({ data }) {
+function DebateActivity({ data }) {
+  const activity = data.weeklyActivity || [];
+
   return (
-    <Card>
+    <section className={panelClass}>
 
-      <div className="flex items-center justify-between">
+      <SectionHeader title="Debate Activity" />
 
-        <h2 className="text-lg font-semibold">
-          Recent Debates
-        </h2>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
 
-        <Link
-          to="/admin/debates"
-          className="flex items-center gap-2 text-sm font-medium text-primary"
-        >
-          View All
-          <ArrowRight size={15} />
-        </Link>
+        <p className="text-xs text-muted">
+          Last 7 days
+        </p>
+
+        <div className="flex items-center gap-3 text-[11px] text-muted">
+
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-primary/45" />
+            Scheduled
+          </span>
+
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
+            Completed
+          </span>
+
+        </div>
 
       </div>
 
-      {data.recentDebates.length ? (
+      {activity.length > 0 ? (
 
-        <div className="mt-3">
+        <div className="mt-3 h-40 w-full min-w-0">
 
-          {data.recentDebates.map((debate) => (
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+            minWidth={0}
+          >
+
+            <BarChart
+              data={activity}
+              margin={{
+                top: 5,
+                right: 5,
+                bottom: 0,
+                left: 0,
+              }}
+              barGap={4}
+            >
+
+              <CartesianGrid
+                strokeDasharray="4 4"
+                vertical={false}
+                stroke="var(--color-border)"
+              />
+
+              <XAxis
+                dataKey="label"
+                tick={{
+                  fontSize: 10,
+                  fill: "var(--color-muted)",
+                }}
+                axisLine={false}
+                tickLine={false}
+                tickMargin={8}
+              />
+
+              <YAxis
+                width={28}
+                allowDecimals={false}
+                tickCount={4}
+                tick={{
+                  fontSize: 10,
+                  fill: "var(--color-muted)",
+                }}
+                axisLine={false}
+                tickLine={false}
+              />
+
+              <Tooltip
+                cursor={{
+                  fill: "var(--color-background)",
+                }}
+                contentStyle={tooltipStyle}
+                labelStyle={{
+                  color: "var(--color-heading)",
+                }}
+                itemStyle={{
+                  color: "var(--color-heading)",
+                }}
+              />
+
+              <Bar
+                dataKey="scheduled"
+                name="Scheduled"
+                fill="var(--color-primary)"
+                fillOpacity={0.45}
+                radius={[4, 4, 0, 0]}
+                maxBarSize={24}
+                isAnimationActive={false}
+              />
+
+              <Bar
+                dataKey="completed"
+                name="Completed"
+                fill="var(--color-primary)"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={24}
+                isAnimationActive={false}
+              />
+
+            </BarChart>
+
+          </ResponsiveContainer>
+
+        </div>
+
+      ) : (
+
+        <CompactEmptyState
+          icon={ChartNoAxesCombined}
+          title="No activity yet"
+        />
+
+      )}
+
+    </section>
+  );
+}
+
+// ==========================================
+// ATTENDANCE OVERVIEW
+// ==========================================
+
+function AttendanceOverview({ data }) {
+  const attendance = data.attendance || {};
+  const overview = data.overview || {};
+
+  const present = attendance.totalPresent ?? 0;
+  const absent = attendance.totalAbsent ?? 0;
+  const marked = attendance.totalMarked ?? 0;
+
+  const total = present + absent;
+
+  const presentPercentage =
+    total > 0 ? (present / total) * 100 : 0;
+
+  const absentPercentage =
+    total > 0 ? (absent / total) * 100 : 0;
+
+  return (
+    <section className={panelClass}>
+
+      <SectionHeader
+        title="Attendance Overview"
+        path="/admin/attendance"
+      />
+
+      <div className="mt-4 flex items-end justify-between gap-3">
+
+        <div>
+
+          <p className="text-3xl font-bold tracking-tight text-heading">
+
+            {overview.attendanceRate == null
+              ? "—"
+              : `${overview.attendanceRate}%`}
+
+          </p>
+
+          <p className="mt-1 text-xs text-muted">
+            Overall attendance
+          </p>
+
+        </div>
+
+        <p className="text-xs text-muted">
+          {marked} records
+        </p>
+
+      </div>
+
+      <div
+        role="img"
+        aria-label={`${present} present and ${absent} absent`}
+        className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-border"
+      >
+
+        {total > 0 && (
+          <>
+            <div
+              className="bg-success transition-all duration-300"
+              style={{
+                width: `${presentPercentage}%`,
+              }}
+            />
+
+            <div
+              className="bg-danger transition-all duration-300"
+              style={{
+                width: `${absentPercentage}%`,
+              }}
+            />
+          </>
+        )}
+
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3">
+
+        <div className="rounded-xl bg-success/10 p-3">
+
+          <div className="flex items-center gap-1.5">
+
+            <span className="h-2 w-2 rounded-full bg-success" />
+
+            <p className="text-xs font-medium text-success">
+              Present
+            </p>
+
+          </div>
+
+          <p className="mt-1 text-xl font-bold text-success">
+            {present}
+          </p>
+
+        </div>
+
+        <div className="rounded-xl bg-danger/10 p-3">
+
+          <div className="flex items-center gap-1.5">
+
+            <span className="h-2 w-2 rounded-full bg-danger" />
+
+            <p className="text-xs font-medium text-danger">
+              Absent
+            </p>
+
+          </div>
+
+          <p className="mt-1 text-xl font-bold text-danger">
+            {absent}
+          </p>
+
+        </div>
+
+      </div>
+
+    </section>
+  );
+}
+
+// ==========================================
+// RECENT DEBATES
+// ==========================================
+
+function RecentDebates({ data }) {
+  const debates = data.recentDebates || [];
+
+  return (
+    <section className={panelClass}>
+
+      <SectionHeader
+        title="Recent Debates"
+        path="/admin/debates"
+      />
+
+      {debates.length > 0 ? (
+
+        <div className="mt-2">
+
+          {debates.slice(0, 3).map((debate) => (
             <DebateItem
               key={debate._id}
               debate={debate}
@@ -583,29 +683,27 @@ function RecentDebates({ data }) {
 
       ) : (
 
-        <div className="mt-4">
-
-          <EmptyState
-            title="No Debates Found"
-            description="Create your first debate to get started."
-          />
-
-        </div>
+        <CompactEmptyState
+          icon={MessagesSquare}
+          title="No debates yet"
+          description="Create your first debate to get started."
+        />
 
       )}
 
-    </Card>
+    </section>
   );
 }
 
 // ==========================================
-// BUILD DASHBOARD WIDGETS
+// DASHBOARD WIDGETS
 // ==========================================
 
 function createWidgets(data) {
   if (!data) return [];
 
-  const overview = data.overview;
+  const overview = data.overview || {};
+  const pending = data.pendingTasks || {};
 
   const stats = [
     {
@@ -613,21 +711,21 @@ function createWidgets(data) {
       title: "Total Students",
       value: overview.totalStudents,
       icon: Users,
-      description: `${overview.activeStudents} active students`,
+      description: `${overview.activeStudents ?? "—"} active students`,
     },
     {
       id: "total-debates",
       title: "Total Debates",
       value: overview.totalDebates,
       icon: MessagesSquare,
-      description: `${overview.completedDebates} completed`,
+      description: `${overview.completedDebates ?? "—"} completed`,
     },
     {
       id: "today-debates",
       title: "Today's Debates",
       value: overview.todayDebates,
       icon: CalendarDays,
-      description: `${overview.todayUpcoming} upcoming · ${overview.todayOngoing} ongoing`,
+      description: `${overview.todayUpcoming ?? "—"} upcoming · ${overview.todayOngoing ?? "—"} ongoing`,
     },
     {
       id: "average-score",
@@ -649,7 +747,7 @@ function createWidgets(data) {
     {
       id: "pending-evaluations",
       title: "Pending Evaluations",
-      value: data.pendingTasks.pendingEvaluations,
+      value: pending.pendingEvaluations,
       icon: ClipboardList,
       description: "Students awaiting scores",
     },
@@ -657,28 +755,20 @@ function createWidgets(data) {
 
   return [
 
-    // Individual statistic cards
+    // Statistics
     ...stats.map(({ id, ...stat }) => ({
       id,
       title: stat.title,
       className: statClass,
-      content: <StatCard {...stat} />,
+      content: <CompactStatCard {...stat} />,
     })),
 
-    // Debate Activity
+    // Quick Actions
     {
-      id: "debate-activity",
-      title: "Debate Activity",
-      className: "col-span-full xl:col-span-8",
-      content: <DebateActivity data={data} />,
-    },
-
-    // Attendance Overview
-    {
-      id: "attendance-overview",
-      title: "Attendance Overview",
-      className: "col-span-full xl:col-span-4",
-      content: <AttendanceOverview data={data} />,
+      id: "quick-actions",
+      title: "Quick Actions",
+      className: "col-span-full",
+      content: <QuickActions />,
     },
 
     // Today's Schedule
@@ -697,12 +787,20 @@ function createWidgets(data) {
       content: <PendingTasks data={data} />,
     },
 
-    // Quick Actions
+    // Debate Activity
     {
-      id: "quick-actions",
-      title: "Quick Actions",
-      className: "col-span-full",
-      content: <QuickActions />,
+      id: "debate-activity",
+      title: "Debate Activity",
+      className: "col-span-full xl:col-span-7",
+      content: <DebateActivity data={data} />,
+    },
+
+    // Attendance Overview
+    {
+      id: "attendance-overview",
+      title: "Attendance Overview",
+      className: "col-span-full xl:col-span-5",
+      content: <AttendanceOverview data={data} />,
     },
 
     // Recent Debates
@@ -717,7 +815,7 @@ function createWidgets(data) {
 }
 
 // ==========================================
-// MAIN DASHBOARD
+// MAIN ADMIN DASHBOARD
 // ==========================================
 
 export default function Dashboard() {
@@ -730,78 +828,61 @@ export default function Dashboard() {
   const widgets = createWidgets(data);
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4">
 
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      {/* Compact Dashboard Header */}
+      <header className="flex items-center justify-between gap-3">
 
-        <div>
+        <div className="min-w-0">
 
-          <p className="mb-2 text-xs font-medium text-muted">
-            {data?.date ? formatDate(data.date) : ""}
-          </p>
-
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="text-xl font-bold tracking-tight text-heading sm:text-2xl">
 
             Welcome back, {user?.name || "Administrator"}! 👋
 
           </h1>
 
-          <p className="mt-2 text-sm text-muted">
-            Here's what's happening with your debates today.
-          </p>
+          {data?.date && (
+
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+
+              <CalendarDays size={13} />
+
+              {formatDate(data.date)}
+
+            </p>
+
+          )}
 
         </div>
 
-        <div className="flex gap-3">
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={loading}
+          aria-label="Refresh dashboard"
+          title="Refresh dashboard"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:border-primary hover:text-primary disabled:opacity-50"
+        >
 
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={loading}
-            aria-label="Refresh dashboard"
-            className="rounded-xl border border-border bg-surface p-3 text-muted transition hover:text-primary disabled:opacity-50"
-          >
+          <RefreshCw
+            size={18}
+            className={loading ? "animate-spin" : ""}
+          />
 
-            <RefreshCw
-              size={19}
-              className={loading ? "animate-spin" : ""}
-            />
+        </button>
 
-          </button>
+      </header>
 
-          <Link
-            to="/admin/debates"
-            className="flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover"
-          >
-            <Plus size={19} />
-            Create Debate
-          </Link>
-
-        </div>
-
-      </div>
-
+      {/* Customizable Dashboard */}
       <DataState {...state}>
 
         {data && (
-          <>
 
-            {/* Customizable Dashboard */}
-            <DashboardCustomizer
-              role="admin"
-              widgets={widgets}
-            />
+          <DashboardCustomizer
+            role="admin"
+            widgets={widgets}
+          />
 
-            {/* Footer */}
-            <footer className="border-t border-border py-5 text-center text-xs text-muted">
-
-              © {new Date().getFullYear()} RP DebateHub.
-              All rights reserved.
-
-            </footer>
-
-          </>
         )}
 
       </DataState>

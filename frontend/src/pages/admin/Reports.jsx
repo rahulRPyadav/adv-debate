@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useRef, useState } from "react";
 
 import {
   UserRound,
@@ -12,6 +13,8 @@ import {
   LoaderCircle,
   ShieldCheck,
   Info,
+  ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -20,9 +23,8 @@ import useAuth from "../../hooks/useAuth";
 import useStudentData from "../../hooks/useStudentData";
 
 import {
-  Card,
   DataState,
-  PageHeader,
+  formatDate,
 } from "../../components/student/PortalUI";
 
 import {
@@ -95,149 +97,335 @@ const getCurrentMonth = () => {
   ).padStart(2, "0")}`;
 };
 
+const inputClass =
+  "w-full min-w-0 rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-heading outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-50";
+
 // ==========================================
-// REPORT CARD
+// COMPACT STATISTICS
 // ==========================================
 
-function ReportCard({
+function ReportStatistics({ students, debates }) {
+  const statistics = [
+    {
+      title: "Available Reports",
+      value: reportTypes.length,
+      icon: FileText,
+    },
+    {
+      title: "Student Records",
+      value: students.length,
+      icon: UserRound,
+    },
+    {
+      title: "Debate Records",
+      value: debates.length,
+      icon: MessagesSquare,
+    },
+  ];
+
+  return (
+    <section className="grid grid-cols-3 gap-2 sm:gap-4">
+
+      {statistics.map(({ title, value, icon: Icon }) => (
+
+        <div
+          key={title}
+          className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-surface p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+        >
+
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary sm:h-11 sm:w-11">
+
+            <Icon size={20} />
+
+          </div>
+
+          <div className="min-w-0">
+
+            <p className="text-[11px] font-medium text-muted sm:text-sm">
+              {title}
+            </p>
+
+            <p className="mt-1 text-xl font-bold text-heading sm:text-2xl">
+              {value}
+            </p>
+
+          </div>
+
+        </div>
+
+      ))}
+
+    </section>
+  );
+}
+
+// ==========================================
+// REPORT TYPE NAVIGATION
+// ==========================================
+
+function ReportNavigation({
+  activeReport,
+  onSelect,
+  busy,
+}) {
+  return (
+    <section className="min-w-0 rounded-2xl border border-border bg-surface p-3">
+
+      <h2 className="px-2 pb-3 pt-1 text-sm font-semibold text-heading">
+        Report Types
+      </h2>
+
+      <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+
+        {reportTypes.map((report) => {
+          const Icon = report.icon;
+
+          const selected =
+            activeReport === report.id;
+
+          return (
+            <button
+              key={report.id}
+              type="button"
+              disabled={busy}
+              aria-pressed={selected}
+              onClick={() => onSelect(report.id)}
+              className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition disabled:cursor-not-allowed ${
+                selected
+                  ? "border-primary/30 bg-primary-soft text-primary"
+                  : "border-transparent text-muted hover:bg-background hover:text-heading"
+              }`}
+            >
+
+              <Icon
+                size={19}
+                className="shrink-0"
+              />
+
+              <span className="min-w-0 flex-1 text-xs font-medium sm:text-sm">
+                {report.title}
+              </span>
+
+              <ChevronRight
+                size={16}
+                className={`hidden shrink-0 lg:block ${
+                  selected
+                    ? "text-primary"
+                    : "text-muted"
+                }`}
+              />
+
+            </button>
+          );
+        })}
+
+      </div>
+
+    </section>
+  );
+}
+
+// ==========================================
+// REPORT GENERATOR
+// ==========================================
+
+function ReportGenerator({
   report,
   students,
   debates,
+  selections,
+  onSelectionChange,
   generating,
   onGenerate,
 }) {
-  const [studentId, setStudentId] = useState("");
-  const [debateId, setDebateId] = useState("");
-  const [month, setMonth] = useState(getCurrentMonth);
-
   const Icon = report.icon;
 
-  const isGenerating = generating === report.id;
   const busy = Boolean(generating);
 
-  const selectedValue =
-    report.selection === "student"
-      ? studentId
-      : report.selection === "debate"
-      ? debateId
-      : report.selection === "month"
-      ? month
-      : "";
+  const isGenerating =
+    generating === report.id;
+
+  const selectedValue = report.selection
+    ? selections[report.selection]
+    : "";
 
   const selectionMissing =
-    report.selection && !selectedValue;
+    report.selection === "student"
+      ? !students.some(
+          (student) =>
+            String(student._id) === selectedValue
+        )
+      : report.selection === "debate"
+        ? !debates.some(
+            (debate) =>
+              String(debate._id) === selectedValue
+          )
+        : report.selection === "month"
+          ? !/^\d{4}-(0[1-9]|1[0-2])$/.test(
+              selectedValue
+            )
+          : false;
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    if (busy || selectionMissing) return;
+
+    onGenerate(report.id, selectedValue);
+  };
 
   return (
-    <Card className="flex h-full flex-col">
+    <section className="min-w-0 rounded-2xl border border-border bg-surface">
 
-      <div className="flex items-start justify-between">
+      {/* Report Header */}
+      <div className="flex items-start gap-3 border-b border-border p-4 sm:p-5">
 
-        <div className="rounded-2xl bg-[#f8eee7] p-3.5 text-primary">
-          <Icon size={26} />
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+
+          <Icon size={24} />
+
         </div>
 
-        <span className="flex items-center gap-1.5 rounded-lg bg-background px-3 py-1.5 text-xs font-medium text-muted">
+        <div className="min-w-0 flex-1">
+
+          <h2 className="text-base font-semibold text-heading sm:text-lg">
+            {report.title}
+          </h2>
+
+          <p className="mt-1 text-xs leading-relaxed text-muted sm:text-sm">
+            {report.description}
+          </p>
+
+        </div>
+
+        <span className="hidden shrink-0 items-center gap-1.5 rounded-lg bg-background px-2.5 py-1.5 text-xs font-medium text-muted sm:flex">
+
           <FileText size={14} />
+
           PDF
+
         </span>
 
       </div>
 
-      <h2 className="mt-5 text-lg font-semibold">
-        {report.title}
-      </h2>
+      {/* Report Form */}
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-5 p-4 sm:p-5"
+      >
 
-      <p className="mt-2 text-sm leading-relaxed text-muted">
-        {report.description}
-      </p>
-
-      <div className="mt-5 flex-1">
-
-        {/* STUDENT SELECTION */}
-
+        {/* Student Selection */}
         {report.selection === "student" && (
+
           <div>
 
             <label
               htmlFor="report-student"
-              className="mb-2 block text-xs font-medium text-muted"
+              className="mb-2 block text-sm font-medium text-heading"
             >
               Select Student
             </label>
 
             <select
               id="report-student"
-              value={studentId}
-              disabled={busy}
+              required
+              disabled={busy || !students.length}
+              value={selections.student}
               onChange={(event) =>
-                setStudentId(event.target.value)
+                onSelectionChange(
+                  "student",
+                  event.target.value
+                )
               }
-              className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm outline-none focus:border-primary"
+              className={inputClass}
             >
+
               <option value="">
-                Choose a student
+                {students.length
+                  ? "Choose a student"
+                  : "No students available"}
               </option>
 
               {students.map((student) => (
+
                 <option
                   key={student._id}
                   value={student._id}
                 >
-                  {student.name} ({student.studentId})
+                  {student.name}
+                  {student.studentId
+                    ? ` (${student.studentId})`
+                    : ""}
                 </option>
+
               ))}
+
             </select>
 
           </div>
+
         )}
 
-        {/* DEBATE SELECTION */}
-
+        {/* Debate Selection */}
         {report.selection === "debate" && (
+
           <div>
 
             <label
               htmlFor="report-debate"
-              className="mb-2 block text-xs font-medium text-muted"
+              className="mb-2 block text-sm font-medium text-heading"
             >
               Select Debate
             </label>
 
             <select
               id="report-debate"
-              value={debateId}
-              disabled={busy}
+              required
+              disabled={busy || !debates.length}
+              value={selections.debate}
               onChange={(event) =>
-                setDebateId(event.target.value)
+                onSelectionChange(
+                  "debate",
+                  event.target.value
+                )
               }
-              className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm outline-none focus:border-primary"
+              className={inputClass}
             >
+
               <option value="">
-                Choose a debate
+                {debates.length
+                  ? "Choose a debate"
+                  : "No debates available"}
               </option>
 
               {debates.map((debate) => (
+
                 <option
                   key={debate._id}
                   value={debate._id}
                 >
-                  {debate.topic} - {debate.date}
+                  {debate.topic}
+                  {debate.date
+                    ? ` - ${formatDate(debate.date)}`
+                    : ""}
                 </option>
+
               ))}
 
             </select>
 
           </div>
+
         )}
 
-        {/* MONTH SELECTION */}
-
+        {/* Month Selection */}
         {report.selection === "month" && (
+
           <div>
 
             <label
               htmlFor="report-month"
-              className="mb-2 block text-xs font-medium text-muted"
+              className="mb-2 block text-sm font-medium text-heading"
             >
               Select Month
             </label>
@@ -245,57 +433,134 @@ function ReportCard({
             <input
               id="report-month"
               type="month"
-              value={month}
+              required
               disabled={busy}
+              value={selections.month}
               onChange={(event) =>
-                setMonth(event.target.value)
+                onSelectionChange(
+                  "month",
+                  event.target.value
+                )
               }
-              className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm outline-none focus:border-primary"
+              className={inputClass}
             />
 
           </div>
+
         )}
 
+        {/* All Records Information */}
         {!report.selection && (
-          <div className="flex items-center gap-2 rounded-xl bg-background p-3 text-xs text-muted">
-            <Info size={16} />
-            Includes all available valid records.
+
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-background p-3">
+
+            <Info
+              size={18}
+              className="shrink-0 text-primary"
+            />
+
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              This report includes all available valid records.
+              No additional selection is required.
+            </p>
+
           </div>
+
         )}
 
-      </div>
+        {/* File Information */}
+        <div className="divide-y divide-border rounded-xl border border-border">
 
-      {/* DOWNLOAD BUTTON */}
+          {[
+            ["File Format", "PDF Document"],
+            ["Page Size", "A4 Portrait"],
+            ["Access Level", "Administrator"],
+          ].map(([label, value]) => (
 
-      <button
-        onClick={() =>
-          onGenerate(report.id, selectedValue)
-        }
-        disabled={busy || selectionMissing}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-      >
+            <div
+              key={label}
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+            >
 
-        {isGenerating ? (
-          <LoaderCircle
-            size={18}
-            className="animate-spin"
-          />
-        ) : (
-          <Download size={18} />
-        )}
+              <p className="text-xs text-muted">
+                {label}
+              </p>
 
-        {isGenerating
-          ? "Generating PDF..."
-          : "Generate PDF"}
+              <p className="text-xs font-medium text-heading sm:text-sm">
+                {value}
+              </p>
 
-      </button>
+            </div>
 
-    </Card>
+          ))}
+
+        </div>
+
+        {/* Generate PDF */}
+        <button
+          type="submit"
+          disabled={busy || selectionMissing}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+        >
+
+          {isGenerating ? (
+
+            <LoaderCircle
+              size={18}
+              className="animate-spin"
+            />
+
+          ) : (
+
+            <Download size={18} />
+
+          )}
+
+          {isGenerating
+            ? "Generating PDF..."
+            : "Generate PDF"}
+
+        </button>
+
+      </form>
+
+    </section>
   );
 }
 
 // ==========================================
-// REPORTS PAGE
+// SECURITY INFORMATION
+// ==========================================
+
+function ReportInformation() {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+
+      <ShieldCheck
+        size={20}
+        className="shrink-0 text-primary"
+      />
+
+      <div className="min-w-0">
+
+        <p className="text-xs font-semibold text-heading sm:text-sm">
+          Official Internal Reports
+        </p>
+
+        <p className="mt-1 text-xs leading-relaxed text-muted">
+          Reports use current database records. Evaluation
+          reports may include unpublished evaluations.
+          Keep downloaded student information secure.
+        </p>
+
+      </div>
+
+    </div>
+  );
+}
+
+// ==========================================
+// MAIN REPORTS PAGE
 // ==========================================
 
 export default function Reports() {
@@ -303,17 +568,49 @@ export default function Reports() {
 
   const state = useStudentData(getReportOptions);
 
-  const [generating, setGenerating] = useState(null);
+  const [activeReport, setActiveReport] =
+    useState("student");
+
+  const [generating, setGenerating] =
+    useState(null);
+
+  const generatingRef = useRef(false);
+
+  const [selections, setSelections] = useState(() => ({
+    student: "",
+    debate: "",
+    month: getCurrentMonth(),
+  }));
 
   const students = state.data?.students || [];
   const debates = state.data?.debates || [];
 
+  const selectedReport =
+    reportTypes.find(
+      (report) => report.id === activeReport
+    ) || reportTypes[0];
+
+  const busy = Boolean(generating);
+
   // ==========================================
-  // GENERATE REPORT
+  // UPDATE REPORT SELECTION
+  // ==========================================
+
+  const handleSelectionChange = (key, value) => {
+    setSelections((previous) => ({
+      ...previous,
+      [key]: value,
+    }));
+  };
+
+  // ==========================================
+  // GENERATE PDF REPORT
   // ==========================================
 
   const handleGenerate = async (type, value) => {
-    if (generating) return;
+    if (generatingRef.current) return;
+
+    generatingRef.current = true;
 
     try {
       setGenerating(type);
@@ -349,18 +646,17 @@ export default function Reports() {
           throw new Error("Invalid report type");
       }
 
-      // Dynamic PDF import
-      // PDF library loads only when needed
-
+      // Load PDF library only when needed
       const { generatePDF } = await import(
         "../../utils/pdfGenerator"
       );
 
-      generatePDF(report, user?.name);
+      await generatePDF(report, user?.name);
 
       toast.success("PDF generated successfully");
 
     } catch (error) {
+
       console.error("Report generation:", error);
 
       toast.error(
@@ -370,148 +666,95 @@ export default function Reports() {
       );
 
     } finally {
+
+      generatingRef.current = false;
+
       setGenerating(null);
+
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4">
 
-      <PageHeader
-        title="Reports Center"
-        description="Generate and download professional debate management reports."
-        onRefresh={
-          generating ? undefined : state.refresh
-        }
-      />
+      {/* Compact Page Header */}
+      <header className="flex items-center justify-between gap-3">
 
-      {/* INFORMATION */}
+        <div className="min-w-0">
 
-      <div className="flex items-start gap-3 rounded-2xl border border-[#e6c3af] bg-[#f8eee7] p-4">
+          <h1 className="text-xl font-bold tracking-tight text-heading sm:text-2xl">
+            Reports Center
+          </h1>
 
-        <ShieldCheck
-          size={23}
-          className="shrink-0 text-primary"
-        />
-
-        <div>
-
-          <h3 className="text-sm font-semibold text-primary">
-            Official Internal Reports
-          </h3>
-
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            Reports are generated using current database
-            records. Evaluation reports may include
-            unpublished evaluations. Handle downloaded
-            student information securely.
+          <p className="mt-1 text-xs text-muted sm:text-sm">
+            Generate and download debate management reports.
           </p>
 
         </div>
 
-      </div>
+        <button
+          type="button"
+          onClick={() => state.refresh()}
+          disabled={busy || state.loading}
+          aria-label="Refresh reports"
+          title="Refresh reports"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:border-primary hover:text-primary disabled:opacity-50"
+        >
+
+          <RefreshCw
+            size={18}
+            className={
+              state.loading ? "animate-spin" : ""
+            }
+          />
+
+        </button>
+
+      </header>
 
       <DataState {...state}>
 
-        {/* STATISTICS */}
+        {state.data && (
 
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="space-y-4">
 
-          {[
-            {
-              title: "Available Reports",
-              value: reportTypes.length,
-              icon: FileText,
-            },
-            {
-              title: "Student Records",
-              value: students.length,
-              icon: UserRound,
-            },
-            {
-              title: "Debate Records",
-              value: debates.length,
-              icon: MessagesSquare,
-            },
-          ].map(({ title, value, icon: Icon }) => (
-            <Card key={title}>
-
-              <Icon
-                size={23}
-                className="text-primary"
-              />
-
-              <p className="mt-3 text-xs text-muted">
-                {title}
-              </p>
-
-              <p className="mt-1 text-2xl font-bold">
-                {value}
-              </p>
-
-            </Card>
-          ))}
-
-        </section>
-
-        {/* REPORT CARDS */}
-
-        <section className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-
-          {reportTypes.map((report) => (
-            <ReportCard
-              key={report.id}
-              report={report}
+            {/* Report Statistics */}
+            <ReportStatistics
               students={students}
               debates={debates}
-              generating={generating}
-              onGenerate={handleGenerate}
             />
-          ))}
 
-        </section>
+            {/* Two Panel Layout */}
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(230px,1fr)_minmax(0,1.65fr)]">
 
-        {/* PDF INFORMATION */}
+              {/* Left Panel */}
+              <ReportNavigation
+                activeReport={activeReport}
+                onSelect={setActiveReport}
+                busy={busy}
+              />
 
-        <Card>
+              {/* Right Panel */}
+              <ReportGenerator
+                report={selectedReport}
+                students={students}
+                debates={debates}
+                selections={selections}
+                onSelectionChange={handleSelectionChange}
+                generating={generating}
+                onGenerate={handleGenerate}
+              />
 
-          <h2 className="font-semibold">
-            Report Information
-          </h2>
+            </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-
-            {[
-              ["File Format", "PDF Document"],
-              ["Page Size", "A4 Portrait"],
-              ["Data Source", "MongoDB Atlas"],
-              ["Access Level", "Administrator"],
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="rounded-xl bg-background p-3"
-              >
-
-                <p className="text-xs text-muted">
-                  {label}
-                </p>
-
-                <p className="mt-1 text-sm font-semibold">
-                  {value}
-                </p>
-
-              </div>
-            ))}
+            {/* Security Notice */}
+            <ReportInformation />
 
           </div>
 
-        </Card>
+        )}
 
       </DataState>
-
-      <footer className="border-t border-border py-5 text-center text-xs text-muted">
-        RP DebateHub — Reports & Documentation
-      </footer>
 
     </div>
   );
