@@ -1,4 +1,10 @@
-import { useEffect, useState } from "react";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   useSearchParams,
@@ -22,7 +28,6 @@ import {
 
 import toast from "react-hot-toast";
 
-import StatCard from "../../components/admin/StatCard";
 import DebateModal from "../../components/admin/DebateModal";
 import DebateCard from "../../components/admin/DebateCard";
 
@@ -31,24 +36,81 @@ import {
   updateDebateStatus,
 } from "../../services/debateService";
 
+// ==========================================
+// COMPACT STAT CARD
+// ==========================================
+
+function DebateStat({
+  title,
+  value,
+  icon: Icon,
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface p-3 sm:p-4">
+
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary sm:h-10 sm:w-10">
+
+        <Icon size={20} />
+
+      </div>
+
+      <div className="min-w-0">
+
+        <p className="text-[11px] font-medium text-muted sm:text-xs">
+          {title}
+        </p>
+
+        <p className="mt-0.5 text-xl font-bold tracking-tight text-heading sm:text-2xl">
+          {value}
+        </p>
+
+      </div>
+
+    </div>
+  );
+}
+
+// ==========================================
+// MAIN DEBATES PAGE
+// ==========================================
+
 export default function Debates() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] =
+    useSearchParams();
 
   const location = useLocation();
   const navigate = useNavigate();
 
-  const focusId = searchParams.get("focus") || "";
-  const globalQuery = searchParams.get("q") || "";
+  const focusId =
+    searchParams.get("focus") || "";
 
-  const [debates, setDebates] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const globalQuery =
+    searchParams.get("q") || "";
 
-  const [search, setSearch] = useState(globalQuery);
-  const [status, setStatus] = useState("all");
+  const [debates, setDebates] =
+    useState([]);
 
-  const [modal, setModal] = useState(null);
-  const [updatingId, setUpdatingId] = useState(null);
+  const [loading, setLoading] =
+    useState(true);
+
+  const [error, setError] =
+    useState("");
+
+  const [search, setSearch] =
+    useState(globalQuery);
+
+  const [status, setStatus] =
+    useState("all");
+
+  const [modal, setModal] =
+    useState(null);
+
+  const [updatingId, setUpdatingId] =
+    useState(null);
+
+  const updatingRef = useRef(false);
+
+  const requestRef = useRef(0);
 
   // ==========================================
   // TOPIC LIBRARY INTEGRATION
@@ -57,7 +119,10 @@ export default function Debates() {
   useEffect(() => {
     const draft = location.state?.topicDraft;
 
-    if (!draft || typeof draft.title !== "string") {
+    if (
+      !draft ||
+      typeof draft.title !== "string"
+    ) {
       return;
     }
 
@@ -83,6 +148,7 @@ export default function Debates() {
         state: null,
       }
     );
+
   }, [
     location.state,
     location.pathname,
@@ -105,17 +171,22 @@ export default function Debates() {
   const clearGlobalFocus = () => {
     if (!focusId && !globalQuery) return;
 
-    const params = new URLSearchParams(searchParams);
+    const params =
+      new URLSearchParams(searchParams);
 
     params.delete("focus");
     params.delete("q");
 
-    setSearchParams(params, { replace: true });
+    setSearchParams(params, {
+      replace: true,
+    });
   };
 
   const clearSelection = () => {
     setSearch("");
+
     setStatus("all");
+
     clearGlobalFocus();
   };
 
@@ -123,44 +194,74 @@ export default function Debates() {
   // FETCH DEBATES
   // ==========================================
 
-  const fetchDebates = async () => {
+  const fetchDebates = useCallback(async () => {
+    const requestId = ++requestRef.current;
+
     try {
+
       setLoading(true);
       setError("");
 
       const response = await getDebates();
 
+      if (requestId !== requestRef.current) {
+        return;
+      }
+
       setDebates(response.debates || []);
+
     } catch (error) {
+
+      if (requestId !== requestRef.current) {
+        return;
+      }
+
       const message =
         error.response?.data?.message ||
         "Unable to load debates";
 
       setError(message);
+
       toast.error(message);
+
     } finally {
-      setLoading(false);
+
+      if (requestId === requestRef.current) {
+        setLoading(false);
+      }
+
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchDebates();
-  }, []);
 
-  // Scroll to selected debate
+    return () => {
+      requestRef.current += 1;
+    };
+  }, [fetchDebates]);
+
+  // ==========================================
+  // SCROLL TO SELECTED DEBATE
+  // ==========================================
+
   useEffect(() => {
     if (!focusId || loading || error) return;
 
     const frame = requestAnimationFrame(() => {
+
       document
         .getElementById(`debate-${focusId}`)
         ?.scrollIntoView({
           behavior: "smooth",
           block: "center",
         });
+
     });
 
-    return () => cancelAnimationFrame(frame);
+    return () =>
+      cancelAnimationFrame(frame);
+
   }, [focusId, loading, error, debates]);
 
   // ==========================================
@@ -184,25 +285,21 @@ export default function Debates() {
       title: "Total Debates",
       value: debates.length,
       icon: MessagesSquare,
-      description: "All debate records",
     },
     {
       title: "Upcoming",
       value: upcoming,
       icon: CalendarDays,
-      description: "Scheduled debates",
     },
     {
       title: "Ongoing",
       value: ongoing,
       icon: Clock,
-      description: "Currently running",
     },
     {
       title: "Completed",
       value: completed,
       icon: CircleCheck,
-      description: "Finished debates",
     },
   ];
 
@@ -210,31 +307,41 @@ export default function Debates() {
   // SEARCH AND FILTER
   // ==========================================
 
-  const filteredDebates = debates.filter((debate) => {
-    if (focusId) {
-      return String(debate._id) === focusId;
+  const query = search.trim().toLowerCase();
+
+  const filteredDebates = debates.filter(
+    (debate) => {
+
+      if (focusId) {
+        return String(debate._id) === focusId;
+      }
+
+      const matchesSearch =
+        String(debate.topic || "")
+          .toLowerCase()
+          .includes(query) ||
+        String(debate.description || "")
+          .toLowerCase()
+          .includes(query);
+
+      const matchesStatus =
+        status === "all" ||
+        debate.status === status;
+
+      return matchesSearch && matchesStatus;
+
     }
-
-    const query = search.trim().toLowerCase();
-
-    const matchesSearch =
-      debate.topic.toLowerCase().includes(query) ||
-      (debate.description || "")
-        .toLowerCase()
-        .includes(query);
-
-    const matchesStatus =
-      status === "all" || debate.status === status;
-
-    return matchesSearch && matchesStatus;
-  });
+  );
 
   // ==========================================
   // UPDATE DEBATE STATUS
   // ==========================================
 
-  const handleStatusChange = async (debate, newStatus) => {
-    if (updatingId) return;
+  const handleStatusChange = async (
+    debate,
+    newStatus
+  ) => {
+    if (updatingRef.current) return;
 
     const actionLabels = {
       ongoing: "start",
@@ -242,84 +349,116 @@ export default function Debates() {
       cancelled: "cancel",
     };
 
+    if (!actionLabels[newStatus]) return;
+
     const confirmed = window.confirm(
       `Are you sure you want to ${actionLabels[newStatus]} this debate?`
     );
 
     if (!confirmed) return;
 
+    updatingRef.current = true;
+
     try {
+
       setUpdatingId(debate._id);
 
-      const response = await updateDebateStatus(
-        debate._id,
-        newStatus
+      const response =
+        await updateDebateStatus(
+          debate._id,
+          newStatus
+        );
+
+      toast.success(
+        response.message ||
+          "Debate updated successfully"
       );
 
-      toast.success(response.message);
-
       await fetchDebates();
+
     } catch (error) {
+
       toast.error(
         error.response?.data?.message ||
           "Unable to update debate status"
       );
+
     } finally {
+
+      updatingRef.current = false;
+
       setUpdatingId(null);
+
     }
   };
 
+  // ==========================================
+  // PAGE UI
+  // ==========================================
+
   return (
-    <div className="space-y-7">
+    <div className="w-full min-w-0 space-y-4">
 
-      {/* Page Header */}
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Compact Header */}
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
 
-        <div>
+        <div className="min-w-0">
 
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="text-xl font-bold tracking-tight text-heading sm:text-2xl">
             Manage Debates
           </h1>
 
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-1 text-xs text-muted sm:text-sm">
             Create, schedule and manage daily debates.
           </p>
 
         </div>
 
         <button
-          onClick={() => setModal({ mode: "create" })}
-          className="flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-hover"
+          type="button"
+          disabled={Boolean(updatingId)}
+          onClick={() =>
+            setModal({ mode: "create" })
+          }
+          className="flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-50"
         >
-          <Plus size={19} />
+
+          <Plus size={18} />
+
           Create Debate
+
         </button>
 
-      </section>
+      </header>
 
-      {/* Statistics */}
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-5">
+      {/* Compact Statistics */}
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
 
         {stats.map((stat) => (
 
-          <StatCard
+          <DebateStat
             key={stat.title}
             {...stat}
-            value={loading || error ? "—" : stat.value}
+            value={
+              loading || error
+                ? "—"
+                : stat.value
+            }
           />
 
         ))}
 
       </section>
 
-      {/* Search and Filters */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row">
+      {/* Search and Filter Toolbar */}
+      <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3 sm:flex-row sm:items-center">
 
-        <div className="relative flex-1">
+        {/* Search */}
+        <div className="relative min-w-0 flex-1">
 
           <Search
-            size={18}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+            size={17}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted"
           />
 
           <input
@@ -328,50 +467,86 @@ export default function Debates() {
             placeholder="Search debate topics..."
             value={search}
             onChange={(event) => {
+
               setSearch(event.target.value);
+
               clearGlobalFocus();
+
             }}
-            className="w-full rounded-xl border border-border bg-surface py-3 pl-11 pr-4 text-sm outline-none focus:border-primary"
+            className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-heading outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
 
         </div>
 
-        <select
-          aria-label="Filter debate status"
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value);
-            clearGlobalFocus();
-          }}
-          className="rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
-        >
-          <option value="all">All Status</option>
-          <option value="upcoming">Upcoming</option>
-          <option value="ongoing">Ongoing</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
+        <div className="flex items-center gap-2">
 
-        <button
-          onClick={fetchDebates}
-          disabled={loading}
-          aria-label="Refresh debates"
-          className="flex items-center justify-center rounded-xl border border-border p-3 text-muted hover:bg-background"
-        >
-          <RefreshCw
-            size={18}
-            className={loading ? "animate-spin" : ""}
-          />
-        </button>
+          {/* Status Filter */}
+          <select
+            aria-label="Filter debate status"
+            value={status}
+            onChange={(event) => {
+
+              setStatus(event.target.value);
+
+              clearGlobalFocus();
+
+            }}
+            className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-heading outline-none focus:border-primary sm:flex-none"
+          >
+
+            <option value="all">
+              All Status
+            </option>
+
+            <option value="upcoming">
+              Upcoming
+            </option>
+
+            <option value="ongoing">
+              Ongoing
+            </option>
+
+            <option value="completed">
+              Completed
+            </option>
+
+            <option value="cancelled">
+              Cancelled
+            </option>
+
+          </select>
+
+          {/* Refresh */}
+          <button
+            type="button"
+            disabled={
+              loading || Boolean(updatingId)
+            }
+            onClick={fetchDebates}
+            title="Refresh debates"
+            aria-label="Refresh debates"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-muted transition hover:bg-background hover:text-primary disabled:opacity-50"
+          >
+
+            <RefreshCw
+              size={17}
+              className={
+                loading ? "animate-spin" : ""
+              }
+            />
+
+          </button>
+
+        </div>
 
       </section>
 
       {/* Global Search Selection */}
       {focusId && (
 
-        <section className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-5 py-3">
+        <section className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary-soft px-3.5 py-2.5">
 
-          <p className="text-xs font-semibold text-primary">
+          <p className="text-xs font-medium text-primary">
             Showing selected debate
           </p>
 
@@ -380,21 +555,27 @@ export default function Debates() {
             onClick={clearSelection}
             className="flex items-center gap-1.5 text-xs font-semibold text-primary"
           >
-            <X size={16} />
+
+            <X size={15} />
+
             Clear selection
+
           </button>
 
         </section>
 
       )}
 
-      {/* Debate Records */}
+      {/* Loading State */}
       {loading ? (
 
-        <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-surface">
+        <div
+          role="status"
+          className="flex min-h-48 flex-col items-center justify-center gap-2.5 rounded-2xl border border-border bg-surface"
+        >
 
           <LoaderCircle
-            size={32}
+            size={27}
             className="animate-spin text-primary"
           />
 
@@ -406,10 +587,14 @@ export default function Debates() {
 
       ) : error ? (
 
-        <div className="flex min-h-72 flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-surface p-6 text-center">
+        /* Error State */
+        <div
+          role="alert"
+          className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-surface p-5 text-center"
+        >
 
           <AlertCircle
-            size={35}
+            size={28}
             className="text-danger"
           />
 
@@ -418,8 +603,9 @@ export default function Debates() {
           </p>
 
           <button
+            type="button"
             onClick={fetchDebates}
-            className="rounded-xl bg-primary px-5 py-3 text-sm text-white"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
             Try Again
           </button>
@@ -428,29 +614,47 @@ export default function Debates() {
 
       ) : filteredDebates.length === 0 ? (
 
-        <div className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-border bg-surface p-6 text-center">
+        /* Empty State */
+        <div className="flex min-h-52 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-surface p-5 text-center">
 
-          <div className="mb-4 rounded-2xl bg-background p-5">
+          <div className="rounded-xl bg-primary-soft p-3 text-primary">
 
-            <Inbox size={36} className="text-muted" />
+            <Inbox size={27} />
 
           </div>
 
-          <h3 className="text-lg font-semibold">
+          <h3 className="text-sm font-semibold text-heading">
             No debates found
           </h3>
 
-          <p className="mt-2 text-sm text-muted">
+          <p className="text-xs text-muted">
+
             {debates.length === 0
               ? "Create your first debate to get started."
               : "Try changing your search or filters."}
+
           </p>
+
+          {debates.length > 0 && (
+
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="mt-2 text-xs font-semibold text-primary hover:underline"
+            >
+              Clear filters
+            </button>
+
+          )}
 
           {debates.length === 0 && (
 
             <button
-              onClick={() => setModal({ mode: "create" })}
-              className="mt-5 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white"
+              type="button"
+              onClick={() =>
+                setModal({ mode: "create" })
+              }
+              className="mt-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
             >
               Create Debate
             </button>
@@ -461,14 +665,29 @@ export default function Debates() {
 
       ) : (
 
-        <section className="grid items-start gap-5 xl:grid-cols-2">
+        /* Compact Debate List */
+        <section className="space-y-2.5">
+
+          <div className="flex items-center justify-between px-1">
+
+            <h2 className="text-sm font-semibold text-heading">
+              Debate Records
+            </h2>
+
+            <p className="text-xs text-muted">
+
+              {filteredDebates.length} of {debates.length} debates
+
+            </p>
+
+          </div>
 
           {filteredDebates.map((debate) => (
 
             <div
               key={debate._id}
               id={`debate-${debate._id}`}
-              className={`min-w-0 rounded-2xl ${
+              className={`min-w-0 scroll-mt-24 rounded-xl ${
                 String(debate._id) === focusId
                   ? "ring-2 ring-primary"
                   : ""
@@ -477,14 +696,21 @@ export default function Debates() {
 
               <DebateCard
                 debate={debate}
-                updating={updatingId === debate._id}
+                updating={
+                  updatingId === debate._id
+                }
+                actionsDisabled={
+                  Boolean(updatingId)
+                }
                 onEdit={(selectedDebate) =>
                   setModal({
                     mode: "edit",
                     debate: selectedDebate,
                   })
                 }
-                onStatusChange={handleStatusChange}
+                onStatusChange={
+                  handleStatusChange
+                }
               />
 
             </div>
@@ -492,15 +718,6 @@ export default function Debates() {
           ))}
 
         </section>
-
-      )}
-
-      {!loading && !error && (
-
-        <p className="text-xs text-muted">
-          Showing {filteredDebates.length} of{" "}
-          {debates.length} debates
-        </p>
 
       )}
 

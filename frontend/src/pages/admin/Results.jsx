@@ -1,4 +1,11 @@
-import { useEffect, useState } from "react";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
 import { useSearchParams } from "react-router-dom";
 
 import {
@@ -10,10 +17,13 @@ import {
   RefreshCw,
   Send,
   CircleCheck,
+  Download,
   X,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
+
+import useAuth from "../../hooks/useAuth";
 
 import ResultDetails from "../../components/admin/ResultDetails";
 import Leaderboard from "../../components/admin/Leaderboard";
@@ -25,6 +35,10 @@ import {
   previewResult,
   publishResult,
 } from "../../services/resultService";
+
+import {
+  getDebateReport,
+} from "../../services/reportService";
 
 const tabs = [
   {
@@ -39,88 +53,165 @@ const tabs = [
   },
   {
     id: "history",
-    label: "Result History",
+    label: "History",
     icon: History,
   },
 ];
 
+const getId = (value) =>
+  typeof value === "object" && value !== null
+    ? String(value._id ?? "")
+    : String(value ?? "");
+
+// ==========================================
+// MAIN RESULTS PAGE
+// ==========================================
+
 export default function Results() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+
+  const [searchParams, setSearchParams] =
+    useSearchParams();
 
   const globalDebateId =
     searchParams.get("debate") || "";
 
-  const [activeTab, setActiveTab] = useState("results");
+  const [activeTab, setActiveTab] =
+    useState("results");
 
-  const [debates, setDebates] = useState([]);
-  const [debateId, setDebateId] = useState(globalDebateId);
+  const [debates, setDebates] =
+    useState([]);
 
-  const [result, setResult] = useState(null);
-  const [published, setPublished] = useState(false);
+  const [debateId, setDebateId] =
+    useState(globalDebateId);
 
-  const [loading, setLoading] = useState(true);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [publishing, setPublishing] = useState(false);
+  const [result, setResult] =
+    useState(null);
 
-  const [error, setError] = useState("");
-  const [previewError, setPreviewError] = useState("");
+  const [published, setPublished] =
+    useState(false);
 
-  const [confirmPublish, setConfirmPublish] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [loading, setLoading] =
+    useState(true);
 
-  // Global Search integration
+  const [previewLoading, setPreviewLoading] =
+    useState(false);
+
+  const [publishing, setPublishing] =
+    useState(false);
+
+  const [downloading, setDownloading] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const [previewError, setPreviewError] =
+    useState("");
+
+  const [confirmPublish, setConfirmPublish] =
+    useState(false);
+
+  const [reloadKey, setReloadKey] =
+    useState(0);
+
+  const publishingRef = useRef(false);
+
+  const downloadingRef = useRef(false);
+
+  const requestRef = useRef(0);
+
+  const busy =
+    publishing ||
+    downloading ||
+    confirmPublish;
+
+  // ==========================================
+  // GLOBAL SEARCH INTEGRATION
+  // ==========================================
+
   useEffect(() => {
-    if (
-      !globalDebateId ||
-      publishing ||
-      confirmPublish
-    ) return;
+    if (!globalDebateId || busy) return;
 
     setActiveTab("results");
+
     setDebateId(globalDebateId);
 
-  }, [globalDebateId, publishing, confirmPublish]);
+  }, [globalDebateId, busy]);
 
   const clearGlobalSelection = () => {
-    const params = new URLSearchParams(searchParams);
+    const params =
+      new URLSearchParams(searchParams);
 
     params.delete("focus");
     params.delete("q");
     params.delete("debate");
 
-    setSearchParams(params, { replace: true });
+    setSearchParams(params, {
+      replace: true,
+    });
   };
 
-  // Fetch completed debates
-  const fetchDebates = async () => {
+  // ==========================================
+  // FETCH COMPLETED DEBATES
+  // ==========================================
+
+  const fetchDebates = useCallback(async () => {
+    const requestId = ++requestRef.current;
+
     try {
+
       setLoading(true);
       setError("");
 
       const response = await getDebates();
 
+      if (requestId !== requestRef.current) {
+        return;
+      }
+
       const completedDebates = (
         response.debates || []
       ).filter(
-        (debate) => debate.status === "completed"
+        (debate) =>
+          debate.status === "completed"
       );
 
       setDebates(completedDebates);
+
     } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Unable to load debates"
-      );
+
+      if (requestId === requestRef.current) {
+
+        setError(
+          error.response?.data?.message ||
+            "Unable to load debates"
+        );
+
+      }
+
     } finally {
-      setLoading(false);
+
+      if (requestId === requestRef.current) {
+        setLoading(false);
+      }
+
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchDebates();
-  }, []);
 
-  // Generate result preview
+    return () => {
+      requestRef.current += 1;
+    };
+
+  }, [fetchDebates]);
+
+  // ==========================================
+  // GENERATE RESULT PREVIEW
+  // ==========================================
+
   useEffect(() => {
     let cancelled = false;
 
@@ -129,32 +220,46 @@ export default function Results() {
     setPreviewError("");
 
     if (!debateId) {
+
       setPreviewLoading(false);
+
       return;
+
     }
 
     const fetchPreview = async () => {
       try {
+
         setPreviewLoading(true);
 
-        const response = await previewResult(debateId);
+        const response =
+          await previewResult(debateId);
 
         if (cancelled) return;
 
         setResult(response.result);
-        setPublished(Boolean(response.published));
+
+        setPublished(
+          Boolean(response.published)
+        );
 
       } catch (error) {
+
         if (!cancelled) {
+
           setPreviewError(
             error.response?.data?.message ||
               "Unable to generate result"
           );
+
         }
+
       } finally {
+
         if (!cancelled) {
           setPreviewLoading(false);
         }
+
       }
     };
 
@@ -166,46 +271,70 @@ export default function Results() {
 
   }, [debateId, reloadKey]);
 
-  // Close confirmation modal with Escape
+  // ==========================================
+  // CLOSE CONFIRMATION ON ESCAPE
+  // ==========================================
+
   useEffect(() => {
     if (!confirmPublish) return;
 
     const handleEscape = (event) => {
       if (
         event.key === "Escape" &&
-        !publishing
+        !publishingRef.current
       ) {
         setConfirmPublish(false);
       }
     };
 
-    window.addEventListener("keydown", handleEscape);
+    window.addEventListener(
+      "keydown",
+      handleEscape
+    );
 
     return () =>
-      window.removeEventListener("keydown", handleEscape);
+      window.removeEventListener(
+        "keydown",
+        handleEscape
+      );
 
-  }, [confirmPublish, publishing]);
+  }, [confirmPublish]);
 
-  // Publish final result
+  const currentResult =
+    result &&
+    getId(result.debate) === debateId
+      ? result
+      : null;
+
+  // ==========================================
+  // PUBLISH FINAL RESULT
+  // ==========================================
+
   const handlePublish = async () => {
     if (
       !debateId ||
-      !result ||
+      !currentResult ||
       published ||
-      publishing ||
       previewLoading ||
-      String(result.debate) !== debateId
+      publishingRef.current ||
+      downloadingRef.current
     ) {
       return;
     }
 
+    publishingRef.current = true;
+
     try {
+
       setPublishing(true);
 
-      const response = await publishResult(debateId);
+      const response =
+        await publishResult(debateId);
 
       setResult(response.result);
+
       setPublished(true);
+
       setConfirmPublish(false);
 
       toast.success(
@@ -213,103 +342,214 @@ export default function Results() {
           "Result published successfully"
       );
 
-      setReloadKey((prev) => prev + 1);
+      setReloadKey(
+        (previous) => previous + 1
+      );
 
     } catch (error) {
+
       toast.error(
         error.response?.data?.message ||
           "Unable to publish result"
       );
 
       if (error.response?.status === 409) {
+
         setConfirmPublish(false);
-        setReloadKey((prev) => prev + 1);
+
+        setReloadKey(
+          (previous) => previous + 1
+        );
+
       }
 
     } finally {
+
+      publishingRef.current = false;
+
       setPublishing(false);
+
     }
   };
 
+  // ==========================================
+  // DOWNLOAD PUBLISHED DEBATE REPORT
+  // ==========================================
+
+  const handleDownload = async () => {
+    if (
+      !currentResult ||
+      !published ||
+      previewLoading ||
+      downloadingRef.current ||
+      publishingRef.current
+    ) {
+      return;
+    }
+
+    downloadingRef.current = true;
+
+    try {
+
+      setDownloading(true);
+
+      const report =
+        await getDebateReport(debateId);
+
+      const { generatePDF } = await import(
+        "../../utils/pdfGenerator"
+      );
+
+      await generatePDF(report, user?.name);
+
+      toast.success(
+        "PDF generated successfully"
+      );
+
+    } catch (error) {
+
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to download PDF"
+      );
+
+    } finally {
+
+      downloadingRef.current = false;
+
+      setDownloading(false);
+
+    }
+  };
+
+  // ==========================================
+  // DEBATE SELECTION
+  // ==========================================
+
   const handleDebateChange = (event) => {
+    if (busy) return;
+
+    const value = event.target.value;
+
+    if (value === debateId) return;
+
     setResult(null);
     setPublished(false);
     setPreviewError("");
     setConfirmPublish(false);
 
+    setPreviewLoading(Boolean(value));
+
     clearGlobalSelection();
 
-    setDebateId(event.target.value);
+    setDebateId(value);
   };
 
+  // ==========================================
+  // TAB CHANGE
+  // ==========================================
+
   const handleTabChange = (tab) => {
-    if (publishing || confirmPublish) return;
+    if (busy || tab === activeTab) return;
 
     clearGlobalSelection();
+
     setActiveTab(tab);
 
     if (tab === "results") {
+
       fetchDebates();
-      setReloadKey((prev) => prev + 1);
+
+      setReloadKey(
+        (previous) => previous + 1
+      );
+
     }
   };
 
-  const currentResult =
-    result &&
-    String(result.debate) === debateId
-      ? result
-      : null;
+  // ==========================================
+  // REFRESH
+  // ==========================================
+
+  const handleRefresh = () => {
+    if (busy || previewLoading || loading) {
+      return;
+    }
+
+    fetchDebates();
+
+    setReloadKey(
+      (previous) => previous + 1
+    );
+  };
+
+  // ==========================================
+  // PAGE UI
+  // ==========================================
 
   return (
-    <div className="space-y-7">
+    <div className="w-full min-w-0 space-y-4">
 
-      {/* Page Header */}
-      <section>
+      {/* Compact Header */}
+      <header>
 
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+        <h1 className="text-xl font-bold tracking-tight text-heading sm:text-2xl">
           Results & Leaderboard
         </h1>
 
-        <p className="mt-2 text-sm text-muted">
-          Discover winners, celebrate achievements and track student rankings.
+        <p className="mt-1 text-xs text-muted sm:text-sm">
+          Review debate results and student rankings.
         </p>
 
-      </section>
+      </header>
 
       {/* Navigation Tabs */}
-      <section className="flex gap-2 overflow-x-auto rounded-2xl border border-border bg-white p-2">
+      <nav
+        aria-label="Result sections"
+        className="flex gap-1 rounded-xl border border-border bg-surface p-1.5"
+      >
 
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
+        {tabs.map(({ id, label, icon: Icon }) => (
 
-          return (
-            <button
-              key={tab.id}
-              disabled={publishing || confirmPublish}
-              onClick={() => handleTabChange(tab.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium transition ${
-                activeTab === tab.id
-                  ? "bg-[#f8eee7] text-primary"
-                  : "text-muted hover:bg-background"
-              }`}
-            >
-              <Icon size={18} />
+          <button
+            key={id}
+            type="button"
+            disabled={busy}
+            aria-pressed={activeTab === id}
+            onClick={() => handleTabChange(id)}
+            className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-[11px] font-medium transition sm:gap-2 sm:text-sm ${
+              activeTab === id
+                ? "bg-primary-soft text-primary"
+                : "text-muted hover:bg-background hover:text-heading"
+            }`}
+          >
 
-              {tab.label}
-            </button>
-          );
-        })}
+            <Icon
+              size={17}
+              className="shrink-0"
+            />
 
-      </section>
+            {label}
+
+          </button>
+
+        ))}
+
+      </nav>
 
       {/* Overall Leaderboard */}
       {activeTab === "leaderboard" && (
+
         <Leaderboard />
+
       )}
 
       {/* Result History */}
       {activeTab === "history" && (
+
         <ResultHistory />
+
       )}
 
       {/* Debate Results */}
@@ -319,45 +559,52 @@ export default function Results() {
 
           {/* Global Search Selection */}
           {globalDebateId && (
-            <section className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-5 py-3">
 
-              <p className="text-xs font-semibold text-primary">
+            <section className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary-soft px-3.5 py-2.5">
+
+              <p className="text-xs font-medium text-primary">
                 Showing selected debate result
               </p>
 
               <button
                 type="button"
-                disabled={publishing || confirmPublish}
+                disabled={busy}
                 onClick={() => {
+
                   clearGlobalSelection();
+
                   setDebateId("");
+
                 }}
                 className="flex items-center gap-1.5 text-xs font-semibold text-primary"
               >
-                <X size={16} />
+
+                <X size={15} />
 
                 Clear selection
+
               </button>
 
             </section>
+
           )}
 
-          {/* Debate Selection */}
-          <section className="rounded-2xl border border-border bg-white p-5">
+          {/* Compact Debate Selector */}
+          <section className="rounded-2xl border border-border bg-surface p-4">
 
             <label
               htmlFor="result-debate"
-              className="mb-3 block text-sm font-semibold"
+              className="mb-2 block text-xs font-semibold text-heading sm:text-sm"
             >
               Select Completed Debate
             </label>
 
             {loading ? (
 
-              <div className="flex items-center gap-3 text-sm text-muted">
+              <div className="flex items-center gap-2 py-2 text-sm text-muted">
 
                 <LoaderCircle
-                  size={20}
+                  size={18}
                   className="animate-spin text-primary"
                 />
 
@@ -367,15 +614,16 @@ export default function Results() {
 
             ) : error ? (
 
-              <div>
+              <div role="alert">
 
                 <p className="text-sm text-danger">
                   {error}
                 </p>
 
                 <button
+                  type="button"
                   onClick={fetchDebates}
-                  className="mt-3 text-sm font-medium text-primary"
+                  className="mt-2 text-xs font-semibold text-primary"
                 >
                   Try Again
                 </button>
@@ -384,14 +632,14 @@ export default function Results() {
 
             ) : (
 
-              <div className="flex gap-3">
+              <div className="flex items-center gap-2">
 
                 <select
                   id="result-debate"
                   value={debateId}
-                  disabled={publishing || confirmPublish}
+                  disabled={busy}
                   onChange={handleDebateChange}
-                  className="min-w-0 flex-1 rounded-xl border border-border bg-white px-4 py-3.5 text-sm outline-none focus:border-primary"
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm text-heading outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-50"
                 >
 
                   <option value="">
@@ -404,7 +652,9 @@ export default function Results() {
                       key={debate._id}
                       value={debate._id}
                     >
+
                       {debate.topic} — {debate.date}
+
                     </option>
 
                   ))}
@@ -412,21 +662,20 @@ export default function Results() {
                 </select>
 
                 <button
+                  type="button"
                   disabled={
-                    previewLoading ||
-                    publishing ||
-                    confirmPublish
+                    busy ||
+                    loading ||
+                    previewLoading
                   }
                   aria-label="Refresh result preview"
-                  onClick={() => {
-                    fetchDebates();
-                    setReloadKey((prev) => prev + 1);
-                  }}
-                  className="rounded-xl border border-border p-3 text-muted hover:bg-background disabled:opacity-50"
+                  title="Refresh result preview"
+                  onClick={handleRefresh}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border text-muted transition hover:bg-background hover:text-primary disabled:opacity-50"
                 >
 
                   <RefreshCw
-                    size={18}
+                    size={17}
                     className={
                       previewLoading
                         ? "animate-spin"
@@ -444,48 +693,54 @@ export default function Results() {
               !error &&
               debates.length === 0 && (
 
-              <p className="mt-3 text-sm text-muted">
-                Complete a debate to generate its result.
-              </p>
+                <p className="mt-2 text-xs text-muted">
+                  Complete a debate to generate its result.
+                </p>
 
-            )}
+              )}
 
           </section>
 
           {/* Empty State */}
-          {!debateId && !loading && (
+          {!debateId &&
+            !loading &&
+            !error && (
 
-            <div className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-border bg-white p-6 text-center">
+              <div className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-surface p-5 text-center">
 
-              <div className="mb-4 rounded-2xl bg-[#f8eee7] p-5 text-primary">
-                <Trophy size={40} />
+                <div className="rounded-xl bg-primary-soft p-3 text-primary">
+
+                  <Trophy size={27} />
+
+                </div>
+
+                <h2 className="text-sm font-semibold text-heading">
+                  Select a Completed Debate
+                </h2>
+
+                <p className="max-w-sm text-xs leading-relaxed text-muted">
+                  View the winning team, best speakers
+                  and individual student rankings.
+                </p>
+
               </div>
 
-              <h2 className="text-lg font-semibold">
-                Ready to Generate Results?
-              </h2>
+            )}
 
-              <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-                Select a completed debate to calculate
-                the winning team, best speakers and
-                individual student rankings.
-              </p>
-
-            </div>
-
-          )}
-
-          {/* Loading */}
+          {/* Preview Loading */}
           {previewLoading && (
 
-            <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-border bg-white">
+            <div
+              role="status"
+              className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-surface"
+            >
 
               <LoaderCircle
-                size={32}
+                size={28}
                 className="animate-spin text-primary"
               />
 
-              <p className="mt-3 text-sm text-muted">
+              <p className="text-xs text-muted">
                 Generating result...
               </p>
 
@@ -496,28 +751,34 @@ export default function Results() {
           {/* Validation Errors */}
           {previewError && (
 
-            <div className="flex items-start gap-3 rounded-2xl border border-orange-100 bg-orange-50 p-5">
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-xl border border-danger/20 bg-danger/10 p-4"
+            >
 
               <AlertCircle
-                size={24}
-                className="shrink-0 text-orange-700"
+                size={21}
+                className="shrink-0 text-danger"
               />
 
               <div>
 
-                <h3 className="font-semibold text-orange-700">
+                <h3 className="text-sm font-semibold text-heading">
                   Result Not Available
                 </h3>
 
-                <p className="mt-2 text-sm text-orange-700">
+                <p className="mt-1 text-xs leading-relaxed text-muted">
                   {previewError}
                 </p>
 
                 <button
+                  type="button"
                   onClick={() =>
-                    setReloadKey((prev) => prev + 1)
+                    setReloadKey(
+                      (previous) => previous + 1
+                    )
                   }
-                  className="mt-3 text-sm font-semibold text-orange-700"
+                  className="mt-2 text-xs font-semibold text-primary"
                 >
                   Try Again
                 </button>
@@ -538,46 +799,92 @@ export default function Results() {
                 published={published}
               />
 
-              {/* Publish Action */}
-              <section className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-border bg-white p-5 sm:flex-row sm:items-center">
+              {/* Publish and Download Actions */}
+              <section className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center">
 
-                <div>
+                <div className="min-w-0">
 
-                  <h3 className="font-semibold">
+                  <div className="flex items-center gap-2">
+
+                    {published && (
+
+                      <CircleCheck
+                        size={17}
+                        className="text-success"
+                      />
+
+                    )}
+
+                    <h3 className="text-sm font-semibold text-heading">
+
+                      {published
+                        ? "Result Published"
+                        : "Publish Final Result"}
+
+                    </h3>
+
+                  </div>
+
+                  <p className="mt-1 text-xs text-muted">
+
                     {published
-                      ? "Result Successfully Published"
-                      : "Publish Final Result"}
-                  </h3>
+                      ? "Included in the overall leaderboard."
+                      : "Review rankings before publishing the final result."}
 
-                  <p className="mt-2 text-sm text-muted">
-                    {published
-                      ? "This result is included in the overall leaderboard."
-                      : "Review the result before publishing it permanently."}
                   </p>
 
                 </div>
 
-                <button
-                  disabled={published || publishing}
-                  onClick={() => setConfirmPublish(true)}
-                  className={`flex w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold sm:w-auto ${
-                    published
-                      ? "bg-green-50 text-success"
-                      : "bg-primary text-white hover:bg-primary-hover"
-                  }`}
-                >
+                <div className="flex flex-wrap items-center gap-2">
 
                   {published ? (
-                    <CircleCheck size={18} />
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleDownload}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-heading transition hover:border-primary hover:text-primary disabled:opacity-50 sm:flex-none"
+                    >
+
+                      {downloading ? (
+
+                        <LoaderCircle
+                          size={17}
+                          className="animate-spin"
+                        />
+
+                      ) : (
+
+                        <Download size={17} />
+
+                      )}
+
+                      {downloading
+                        ? "Generating PDF..."
+                        : "Download PDF"}
+
+                    </button>
+
                   ) : (
-                    <Send size={18} />
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setConfirmPublish(true)
+                      }
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-50 sm:flex-none"
+                    >
+
+                      <Send size={17} />
+
+                      Publish Result
+
+                    </button>
+
                   )}
 
-                  {published
-                    ? "Published"
-                    : "Publish Result"}
-
-                </button>
+                </div>
 
               </section>
 
@@ -595,7 +902,7 @@ export default function Results() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
           onClick={() => {
-            if (!publishing) {
+            if (!publishingRef.current) {
               setConfirmPublish(false);
             }
           }}
@@ -605,82 +912,105 @@ export default function Results() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="publish-title"
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            onClick={(event) =>
+              event.stopPropagation()
+            }
+            className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-xl"
           >
 
-            <div className="flex items-start justify-between">
+            <div className="flex items-center justify-between">
 
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f8eee7] text-primary">
-                <Send size={23} />
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
+
+                <Send size={21} />
+
               </div>
 
               <button
+                type="button"
                 disabled={publishing}
                 aria-label="Close confirmation"
-                onClick={() => setConfirmPublish(false)}
-                className="rounded-lg p-2 text-muted hover:bg-background"
+                onClick={() =>
+                  setConfirmPublish(false)
+                }
+                className="rounded-lg p-2 text-muted hover:bg-background disabled:opacity-50"
               >
-                <X size={20} />
+
+                <X size={19} />
+
               </button>
 
             </div>
 
             <h2
               id="publish-title"
-              className="mt-4 text-xl font-bold"
+              className="mt-4 text-lg font-bold text-heading"
             >
               Publish Debate Result?
             </h2>
 
-            <p className="mt-3 text-sm leading-relaxed text-muted">
+            <p className="mt-2 text-sm leading-relaxed text-muted">
               The result will be saved permanently
               and included in the overall leaderboard.
               Published results cannot currently be edited.
             </p>
 
-            <div className="mt-5 rounded-xl bg-background p-4">
+            <div className="mt-4 rounded-xl border border-border bg-background p-3">
 
-              <p className="font-semibold">
+              <p className="text-sm font-semibold text-heading">
+
                 {currentResult.topic}
+
               </p>
 
-              <p className="mt-2 text-sm text-primary">
+              <p className="mt-2 text-xs font-medium text-primary">
+
                 {currentResult.winner === "draw"
                   ? "Result: Draw"
                   : `Winner: Team ${currentResult.winner}`}
+
               </p>
 
               <p className="mt-1 text-xs text-muted">
+
                 {currentResult.totalPresent} evaluated students
+
               </p>
 
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-3">
+            <div className="mt-5 grid grid-cols-2 gap-3">
 
               <button
+                autoFocus
+                type="button"
                 disabled={publishing}
-                onClick={() => setConfirmPublish(false)}
-                className="rounded-xl border border-border px-4 py-3 text-sm font-medium hover:bg-background"
+                onClick={() =>
+                  setConfirmPublish(false)
+                }
+                className="rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-heading hover:bg-background disabled:opacity-50"
               >
                 Cancel
               </button>
 
               <button
-                autoFocus
+                type="button"
                 disabled={publishing}
                 onClick={handlePublish}
-                className="flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-50"
               >
 
                 {publishing ? (
+
                   <LoaderCircle
-                    size={17}
+                    size={16}
                     className="animate-spin"
                   />
+
                 ) : (
-                  <Send size={17} />
+
+                  <Send size={16} />
+
                 )}
 
                 {publishing

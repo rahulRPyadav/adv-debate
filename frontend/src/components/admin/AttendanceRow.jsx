@@ -1,7 +1,5 @@
-import {
-  Check,
-  X,
-} from "lucide-react";
+
+import { Check, X } from "lucide-react";
 
 export default function AttendanceRow({
   student,
@@ -9,72 +7,104 @@ export default function AttendanceRow({
   status,
   onChange,
   disabled = false,
+  showTeam = true,
 }) {
   return (
-    <div className="flex flex-col gap-4 border-b border-border p-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex min-w-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5 last:border-b-0 sm:gap-3">
 
       {/* Student Information */}
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
 
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f8eee7] text-sm font-bold text-primary">
-          {student.name.charAt(0).toUpperCase()}
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary sm:h-9 sm:w-9">
+
+          {student.name?.charAt(0).toUpperCase() || "S"}
+
         </div>
 
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
 
-          <p className="truncate text-sm font-semibold">
+          <p
+            title={student.name}
+            className="truncate text-xs font-semibold text-heading sm:text-sm"
+          >
             {student.name}
           </p>
 
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-0.5 truncate text-[10px] text-muted sm:text-xs">
+
             {student.studentId || "Student"}
+
+            {showTeam && team
+              ? ` · Team ${team}`
+              : ""}
+
           </p>
 
         </div>
-
-        <span
-          className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium ${
-            team === "A"
-              ? "bg-blue-50 text-blue-700"
-              : "bg-[#f8eee7] text-primary"
-          }`}
-        >
-          Team {team}
-        </span>
 
       </div>
 
       {/* Attendance Controls */}
-      <div className="flex shrink-0 gap-2">
+      <div
+        role="group"
+        aria-label={`Attendance for ${student.name}`}
+        className="flex shrink-0 items-center gap-1.5"
+      >
 
         <button
           type="button"
           disabled={disabled}
           aria-pressed={status === "present"}
-          onClick={() => onChange(student._id, "present")}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold transition disabled:opacity-60 sm:flex-none ${
+          aria-label={`Mark ${student.name} present`}
+          onClick={() =>
+            onChange(student._id, "present")
+          }
+          className={`flex items-center justify-center gap-1 rounded-lg border px-2.5 py-2 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60 sm:text-xs ${
             status === "present"
-              ? "border-green-500 bg-green-50 text-green-700"
-              : "border-border bg-white text-muted hover:bg-green-50"
+              ? "border-success/50 bg-success/10 text-heading"
+              : "border-border bg-surface text-muted hover:bg-success/10"
           }`}
         >
-          <Check size={16} />
+
+          <Check
+            size={14}
+            className={
+              status === "present"
+                ? "text-success"
+                : ""
+            }
+          />
+
           Present
+
         </button>
 
         <button
           type="button"
           disabled={disabled}
           aria-pressed={status === "absent"}
-          onClick={() => onChange(student._id, "absent")}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold transition disabled:opacity-60 sm:flex-none ${
+          aria-label={`Mark ${student.name} absent`}
+          onClick={() =>
+            onChange(student._id, "absent")
+          }
+          className={`flex items-center justify-center gap-1 rounded-lg border px-2.5 py-2 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60 sm:text-xs ${
             status === "absent"
-              ? "border-red-500 bg-red-50 text-red-700"
-              : "border-border bg-white text-muted hover:bg-red-50"
+              ? "border-danger/50 bg-danger/10 text-heading"
+              : "border-border bg-surface text-muted hover:bg-danger/10"
           }`}
         >
-          <X size={16} />
+
+          <X
+            size={14}
+            className={
+              status === "absent"
+                ? "text-danger"
+                : ""
+            }
+          />
+
           Absent
+
         </button>
 
       </div>
