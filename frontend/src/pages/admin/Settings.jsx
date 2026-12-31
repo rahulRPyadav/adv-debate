@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -15,13 +22,22 @@ import {
   Settings as SettingsIcon,
   ShieldCheck,
   UserRound,
+  ChevronDown,
+  Palette,
+  Keyboard,
+  Smartphone,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
 
 import useAuth from "../../hooks/useAuth";
 import AppearanceSettings from "../../components/common/AppearanceSettings";
+import PushNotificationSettings from "../../components/common/PushNotificationSettings";
 import InstallApp from "../../components/common/InstallApp";
+
+import {
+  KeyboardShortcutSettings,
+} from "../../components/common/KeyboardShortcuts";
 
 import {
   getAdminSettings,
@@ -31,14 +47,18 @@ import {
   revokeAdminSessions,
 } from "../../services/adminSettingsService";
 
+// ==========================================
+// SHARED STYLES
+// ==========================================
+
 const inputClass =
-  "w-full rounded-xl border border-border bg-white px-3.5 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-background";
+  "w-full rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-heading outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60";
 
 const primaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-50";
 
 const secondaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold hover:bg-background disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-heading transition hover:bg-background disabled:opacity-50";
 
 const emptyPasswords = {
   currentPassword: "",
@@ -46,10 +66,15 @@ const emptyPasswords = {
   confirmPassword: "",
 };
 
+// ==========================================
+// HELPERS
+// ==========================================
+
 const prefsFrom = (user) => ({
   defaultDebateDuration: String(
     user?.adminPreferences?.defaultDebateDuration ?? 30
   ),
+
   notificationRefreshSeconds: String(
     user?.adminPreferences?.notificationRefreshSeconds ?? 30
   ),
@@ -73,38 +98,81 @@ const displayDate = (value) => {
       }).format(date);
 };
 
-function Panel({
+// ==========================================
+// SETTINGS ACCORDION
+// ==========================================
+
+function SettingsAccordion({
+  id,
   icon: Icon,
   title,
   description,
+  open,
+  onToggle,
   children,
 }) {
   return (
-    <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-white">
+    <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-surface">
 
-      <div className="flex items-start gap-3 border-b border-border px-5 py-5 sm:px-6">
+      <button
+        id={`${id}-header`}
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={`${id}-content`}
+        className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-background sm:gap-4 sm:p-5"
+      >
 
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f8eee7] text-primary">
-          <Icon size={20} aria-hidden="true" />
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+
+          <Icon size={21} aria-hidden="true" />
+
         </div>
 
-        <div className="min-w-0">
-          <h2 className="font-bold">{title}</h2>
+        <div className="min-w-0 flex-1">
 
-          <p className="mt-1 text-xs leading-5 text-muted">
+          <h2 className="text-sm font-semibold text-heading sm:text-base">
+
+            {title}
+
+          </h2>
+
+          <p className="mt-1 text-xs text-muted">
+
             {description}
+
           </p>
+
         </div>
 
-      </div>
+        <ChevronDown
+          size={20}
+          className={`shrink-0 text-muted transition-transform duration-300 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
 
-      <div className="p-5 sm:p-6">
+      </button>
+
+      <div
+        id={`${id}-content`}
+        role="region"
+        aria-labelledby={`${id}-header`}
+        hidden={!open}
+        className="border-t border-border p-4 sm:p-5"
+      >
+
         {children}
+
       </div>
 
     </section>
   );
 }
+
+// ==========================================
+// PASSWORD FIELD
+// ==========================================
 
 function PasswordField({
   label,
@@ -122,9 +190,11 @@ function PasswordField({
 
       <label
         htmlFor={id}
-        className="block text-sm font-semibold"
+        className="block text-sm font-semibold text-heading"
       >
+
         {label}
+
       </label>
 
       <div className="relative">
@@ -133,10 +203,14 @@ function PasswordField({
           id={id}
           type={visible ? "text" : "password"}
           autoComplete={
-            current ? "current-password" : "new-password"
+            current
+              ? "current-password"
+              : "new-password"
           }
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) =>
+            onChange(event.target.value)
+          }
           maxLength={current ? 1024 : 72}
           required={required}
           disabled={disabled}
@@ -153,13 +227,13 @@ function PasswordField({
           onClick={() =>
             setVisible((previous) => !previous)
           }
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-muted hover:bg-background"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-muted transition hover:text-heading"
         >
-          {visible ? (
-            <EyeOff size={17} />
-          ) : (
-            <Eye size={17} />
-          )}
+
+          {visible
+            ? <EyeOff size={18} />
+            : <Eye size={18} />}
+
         </button>
 
       </div>
@@ -167,6 +241,10 @@ function PasswordField({
     </div>
   );
 }
+
+// ==========================================
+// SAVE BUTTON
+// ==========================================
 
 function SaveButton({
   busy,
@@ -179,16 +257,25 @@ function SaveButton({
       disabled={disabled || busy}
       className={primaryButton}
     >
+
       {busy ? (
-        <LoaderCircle size={16} className="animate-spin" />
+        <LoaderCircle
+          size={16}
+          className="animate-spin"
+        />
       ) : (
         <Save size={16} aria-hidden="true" />
       )}
 
       {busy ? "Saving..." : label}
+
     </button>
   );
 }
+
+// ==========================================
+// MAIN ADMIN SETTINGS
+// ==========================================
 
 export default function Settings() {
   const {
@@ -210,12 +297,29 @@ export default function Settings() {
 
   const [passwords, setPasswords] = useState(emptyPasswords);
   const [revokePassword, setRevokePassword] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState("");
 
+  const [openSection, setOpenSection] = useState(null);
+
   const actionLock = useRef(false);
+
+  // ==========================================
+  // ACCORDION TOGGLE
+  // ==========================================
+
+  const toggleSection = (section) => {
+    setOpenSection((previous) =>
+      previous === section ? null : section
+    );
+  };
+
+  // ==========================================
+  // LOAD ADMIN SETTINGS
+  // ==========================================
 
   useEffect(() => {
     const controller = new AbortController();
@@ -235,14 +339,21 @@ export default function Settings() {
         if (controller.signal.aborted) return;
 
         if (error.response?.status === 401) {
+
           clearSession();
           navigate("/login", { replace: true });
-          toast.error("Your session has expired. Sign in again.");
+
+          toast.error(
+            "Your session has expired. Sign in again."
+          );
+
         } else {
+
           setLoadError(
             error.response?.data?.message ||
               "Unable to load settings"
           );
+
         }
       })
       .finally(() => {
@@ -252,17 +363,29 @@ export default function Settings() {
       });
 
     return () => controller.abort();
+
   }, [reload, updateCurrentUser, clearSession, navigate]);
+
+  // ==========================================
+  // ERROR HANDLING
+  // ==========================================
 
   const handleError = (error, fallback) => {
     if (error.response?.status === 401) {
+
       clearSession();
       navigate("/login", { replace: true });
-      toast.error("Your session has expired. Sign in again.");
+
+      toast.error(
+        "Your session has expired. Sign in again."
+      );
+
       return;
     }
 
-    toast.error(error.response?.data?.message || fallback);
+    toast.error(
+      error.response?.data?.message || fallback
+    );
   };
 
   const runAction = async (name, action, fallback) => {
@@ -272,14 +395,24 @@ export default function Settings() {
     setBusy(name);
 
     try {
+
       await action();
+
     } catch (error) {
+
       handleError(error, fallback);
+
     } finally {
+
       actionLock.current = false;
       setBusy("");
+
     }
   };
+
+  // ==========================================
+  // FORM HELPERS
+  // ==========================================
 
   const updateProfileField = (key, value) => {
     setProfile((previous) => ({
@@ -314,6 +447,10 @@ export default function Settings() {
   const formDisabled =
     loading || Boolean(loadError) || Boolean(busy);
 
+  // ==========================================
+  // UPDATE PROFILE
+  // ==========================================
+
   const saveProfile = (event) => {
     event.preventDefault();
 
@@ -328,9 +465,11 @@ export default function Settings() {
     runAction(
       "profile",
       async () => {
+
         const response = await updateAdminProfile({
           name: profile.name.trim(),
           email: profile.email.trim().toLowerCase(),
+
           ...(changingEmail
             ? { currentPassword: profile.currentPassword }
             : {}),
@@ -339,11 +478,18 @@ export default function Settings() {
         updateCurrentUser(response.user);
         setProfile(profileFrom(response.user));
 
-        toast.success(response.message || "Profile updated");
+        toast.success(
+          response.message || "Profile updated"
+        );
+
       },
       "Unable to update profile"
     );
   };
+
+  // ==========================================
+  // SAVE WORKSPACE PREFERENCES
+  // ==========================================
 
   const savePreferences = (event) => {
     event.preventDefault();
@@ -371,6 +517,7 @@ export default function Settings() {
     runAction(
       "preferences",
       async () => {
+
         const response = await updateAdminPreferences({
           defaultDebateDuration,
           notificationRefreshSeconds,
@@ -382,18 +529,30 @@ export default function Settings() {
         toast.success(
           response.message || "Preferences saved"
         );
+
       },
       "Unable to save preferences"
     );
   };
 
+  // ==========================================
+  // SESSION MANAGEMENT
+  // ==========================================
+
   const finishSession = (message) => {
     setPasswords(emptyPasswords);
     setRevokePassword("");
+
     clearSession();
+
     toast.success(message);
+
     navigate("/login", { replace: true });
   };
+
+  // ==========================================
+  // CHANGE PASSWORD
+  // ==========================================
 
   const savePassword = (event) => {
     event.preventDefault();
@@ -409,11 +568,15 @@ export default function Settings() {
       );
     }
 
-    if (passwords.newPassword !== passwords.confirmPassword) {
+    if (
+      passwords.newPassword !== passwords.confirmPassword
+    ) {
       return toast.error("Passwords do not match");
     }
 
-    if (passwords.currentPassword === passwords.newPassword) {
+    if (
+      passwords.currentPassword === passwords.newPassword
+    ) {
       return toast.error("Choose a different password");
     }
 
@@ -421,11 +584,14 @@ export default function Settings() {
       !window.confirm(
         "Change your password and sign out of all devices?"
       )
-    ) return;
+    ) {
+      return;
+    }
 
     runAction(
       "password",
       async () => {
+
         const response = await changeAdminPassword({
           currentPassword: passwords.currentPassword,
           newPassword: passwords.newPassword,
@@ -435,10 +601,15 @@ export default function Settings() {
           response.message ||
             "Password changed. Please log in again."
         );
+
       },
       "Unable to change password"
     );
   };
+
+  // ==========================================
+  // SIGN OUT ALL DEVICES
+  // ==========================================
 
   const revokeSessions = (event) => {
     event.preventDefault();
@@ -449,11 +620,14 @@ export default function Settings() {
       !window.confirm(
         "Sign out every device, including this one?"
       )
-    ) return;
+    ) {
+      return;
+    }
 
     runAction(
       "revoke",
       async () => {
+
         const response = await revokeAdminSessions(
           revokePassword
         );
@@ -461,142 +635,219 @@ export default function Settings() {
         finishSession(
           response.message || "All sessions signed out"
         );
+
       },
       "Unable to sign out of all sessions"
     );
   };
 
+  // ==========================================
+  // CURRENT DEVICE LOGOUT
+  // ==========================================
+
   const handleLogout = () => {
     runAction(
       "logout",
       async () => {
+
         await logout();
+
         toast.success("Logged out successfully");
+
         navigate("/login", { replace: true });
+
       },
       "Unable to logout"
     );
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="w-full min-w-0 space-y-5">
 
-      <section className="flex flex-wrap items-start justify-between gap-3">
+      {/* ==========================================
+          PAGE HEADER
+      ========================================== */}
+
+      <section className="flex flex-wrap items-center justify-between gap-3">
 
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+
+          <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">
+
             Settings
+
           </h1>
 
-          <p className="mt-2 text-sm text-muted">
-            Manage your administrator account and workspace preferences.
+          <p className="mt-1 text-sm text-muted">
+
+            Manage your account, security and workspace preferences.
+
           </p>
+
         </div>
 
         <button
           type="button"
           disabled={loading || Boolean(busy)}
-          onClick={() => setReload((value) => value + 1)}
-          className={secondaryButton}
+          onClick={() =>
+            setReload((value) => value + 1)
+          }
+          aria-label="Refresh settings"
+          title="Refresh settings"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:bg-background hover:text-primary disabled:opacity-50"
         >
+
           <RefreshCw
-            size={16}
+            size={18}
             className={loading ? "animate-spin" : ""}
-            aria-hidden="true"
           />
-          Refresh
+
         </button>
 
       </section>
 
-      {loading ? (
+      <div className="space-y-3">
 
-        <div
-          role="status"
-          className="flex min-h-56 items-center justify-center gap-2 rounded-2xl border border-border bg-white text-sm text-muted"
-        >
-          <LoaderCircle
-            size={24}
-            className="animate-spin text-primary"
-          />
-          Loading settings...
-        </div>
+        {/* LOADING STATE */}
 
-      ) : loadError ? (
+        {loading ? (
 
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-danger"
-        >
-          <AlertCircle size={20} className="shrink-0" />
-
-          <span className="flex-1">{loadError}</span>
-
-          <button
-            type="button"
-            onClick={() => setReload((value) => value + 1)}
-            className="font-semibold underline"
+          <div
+            role="status"
+            className="flex min-h-48 items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-sm text-muted"
           >
-            Try again
-          </button>
 
-        </div>
+            <LoaderCircle
+              size={24}
+              className="animate-spin text-primary"
+            />
 
-      ) : (
-
-        <>
-
-          <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-white p-5 sm:p-6">
-
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f8eee7] text-xl font-bold text-primary">
-              {user?.name?.charAt(0).toUpperCase() || "A"}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <h2 className="break-words text-base font-bold">
-                {user?.name}
-              </h2>
-
-              <p className="mt-1 break-all text-sm text-muted">
-                {user?.email}
-              </p>
-            </div>
-
-            <div className="space-y-1 sm:text-right">
-
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                <ShieldCheck size={15} aria-hidden="true" />
-                Administrator
-              </span>
-
-              <p className="text-xs text-muted">
-                Joined {displayDate(user?.createdAt)}
-              </p>
-
-            </div>
+            Loading settings...
 
           </div>
 
-          <div className="grid items-start gap-6 lg:grid-cols-2">
+        ) : loadError ? (
 
-            <div className="space-y-6">
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-heading"
+          >
 
-              <Panel
-                icon={UserRound}
-                title="Profile"
-                description="Manage the name and email associated with your account."
+            <AlertCircle
+              size={20}
+              className="shrink-0 text-danger"
+            />
+
+            <span className="flex-1">
+              {loadError}
+            </span>
+
+            <button
+              type="button"
+              onClick={() =>
+                setReload((value) => value + 1)
+              }
+              className="font-semibold text-primary underline"
+            >
+
+              Try again
+
+            </button>
+
+          </div>
+
+        ) : (
+
+          <>
+
+            {/* ==========================================
+                ADMIN PROFILE SUMMARY
+            ========================================== */}
+
+            <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+
+              <div className="flex flex-col items-center gap-4 sm:flex-row">
+
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-primary-soft text-3xl font-bold text-primary">
+
+                  {user?.name?.charAt(0).toUpperCase() || "A"}
+
+                </div>
+
+                <div className="min-w-0 flex-1 text-center sm:text-left">
+
+                  <h2 className="break-words text-xl font-bold text-heading sm:text-2xl">
+
+                    {user?.name}
+
+                  </h2>
+
+                  <p className="mt-1 break-all text-sm text-muted">
+
+                    {user?.email}
+
+                  </p>
+
+                  <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5">
+
+                    <ShieldCheck
+                      size={15}
+                      className="text-success"
+                    />
+
+                    <span className="text-xs font-medium text-heading">
+
+                      Administrator
+
+                    </span>
+
+                  </div>
+
+                </div>
+
+                <div className="text-center sm:text-right">
+
+                  <p className="text-xs text-muted">
+                    Joined On
+                  </p>
+
+                  <p className="mt-1 text-sm font-medium text-heading">
+
+                    {displayDate(user?.createdAt)}
+
+                  </p>
+
+                </div>
+
+              </div>
+
+            </section>
+
+            {/* ==========================================
+                ACCOUNT INFORMATION
+            ========================================== */}
+
+            <SettingsAccordion
+              id="account"
+              icon={UserRound}
+              title="Account Information"
+              description="Manage your name and email address"
+              open={openSection === "account"}
+              onToggle={() => toggleSection("account")}
+            >
+
+              <form
+                onSubmit={saveProfile}
+                className="space-y-4"
               >
 
-                <form
-                  onSubmit={saveProfile}
-                  className="space-y-4"
-                >
+                <div className="grid gap-4 sm:grid-cols-2">
 
                   <div className="space-y-1.5">
 
                     <label
                       htmlFor="admin-name"
-                      className="block text-sm font-semibold"
+                      className="block text-sm font-semibold text-heading"
                     >
                       Full name
                     </label>
@@ -623,7 +874,7 @@ export default function Settings() {
 
                     <label
                       htmlFor="admin-email"
-                      className="block text-sm font-semibold"
+                      className="block text-sm font-semibold text-heading"
                     >
                       Email address
                     </label>
@@ -646,174 +897,20 @@ export default function Settings() {
                     />
 
                     <p className="text-xs text-muted">
-                      Use this email address next time you log in.
+                      Use this email next time you log in.
                     </p>
 
                   </div>
 
-                  {changingEmail && (
-                    <PasswordField
-                      label="Current password"
-                      value={profile.currentPassword}
-                      onChange={(value) =>
-                        updateProfileField(
-                          "currentPassword",
-                          value
-                        )
-                      }
-                      current
-                      disabled={formDisabled}
-                    />
-                  )}
+                </div>
 
-                  <div className="flex justify-end border-t border-border pt-4">
-                    <SaveButton
-                      busy={busy === "profile"}
-                      disabled={formDisabled || !profileChanged}
-                      label="Save profile"
-                    />
-                  </div>
-
-                </form>
-
-              </Panel>
-
-              <Panel
-                icon={SettingsIcon}
-                title="Workspace preferences"
-                description="Your personal defaults, saved with your account."
-              >
-
-                <form
-                  onSubmit={savePreferences}
-                  className="space-y-5"
-                >
-
-                  <div className="space-y-1.5">
-
-                    <label
-                      htmlFor="default-duration"
-                      className="flex items-center gap-2 text-sm font-semibold"
-                    >
-                      <Clock
-                        size={16}
-                        className="text-muted"
-                        aria-hidden="true"
-                      />
-                      Default debate duration
-                    </label>
-
-                    <div className="relative">
-
-                      <input
-                        id="default-duration"
-                        type="number"
-                        min={5}
-                        max={300}
-                        step={1}
-                        value={preferences.defaultDebateDuration}
-                        onChange={(event) =>
-                          setPreferences((previous) => ({
-                            ...previous,
-                            defaultDebateDuration:
-                              event.target.value,
-                          }))
-                        }
-                        required
-                        disabled={formDisabled}
-                        className={`${inputClass} pr-28`}
-                      />
-
-                      <span className="pointer-events-none absolute right-8 top-1/2 -translate-y-1/2 text-xs text-muted">
-                        minutes
-                      </span>
-
-                    </div>
-
-                    <p className="text-xs text-muted">
-                      Prefills the duration when you create a new debate.
-                    </p>
-
-                  </div>
-
-                  <div className="space-y-1.5">
-
-                    <label
-                      htmlFor="notification-refresh"
-                      className="flex items-center gap-2 text-sm font-semibold"
-                    >
-                      <Bell
-                        size={16}
-                        className="text-muted"
-                        aria-hidden="true"
-                      />
-                      Notification refresh
-                    </label>
-
-                    <select
-                      id="notification-refresh"
-                      value={preferences.notificationRefreshSeconds}
-                      onChange={(event) =>
-                        setPreferences((previous) => ({
-                          ...previous,
-                          notificationRefreshSeconds:
-                            event.target.value,
-                        }))
-                      }
-                      disabled={formDisabled}
-                      className={inputClass}
-                    >
-
-                      {[15, 30, 60, 120].map((seconds) => (
-                        <option key={seconds} value={seconds}>
-                          Every {seconds} seconds
-                        </option>
-                      ))}
-
-                    </select>
-
-                    <p className="text-xs text-muted">
-                      Controls automatic notification checks while the app is open.
-                    </p>
-
-                  </div>
-
-                  <div className="flex justify-end border-t border-border pt-4">
-
-                    <SaveButton
-                      busy={busy === "preferences"}
-                      disabled={
-                        formDisabled || !preferencesChanged
-                      }
-                      label="Save preferences"
-                    />
-
-                  </div>
-
-                </form>
-
-              </Panel>
-
-            </div>
-
-            <div className="space-y-6">
-
-              <Panel
-                icon={LockKeyhole}
-                title="Change password"
-                description="Verify your current password to update your login credentials."
-              >
-
-                <form
-                  onSubmit={savePassword}
-                  className="space-y-4"
-                >
+                {changingEmail && (
 
                   <PasswordField
                     label="Current password"
-                    value={passwords.currentPassword}
+                    value={profile.currentPassword}
                     onChange={(value) =>
-                      updatePasswordField(
+                      updateProfileField(
                         "currentPassword",
                         value
                       )
@@ -821,6 +918,57 @@ export default function Settings() {
                     current
                     disabled={formDisabled}
                   />
+
+                )}
+
+                <div className="flex justify-end border-t border-border pt-4">
+
+                  <SaveButton
+                    busy={busy === "profile"}
+                    disabled={
+                      formDisabled || !profileChanged
+                    }
+                    label="Save profile"
+                  />
+
+                </div>
+
+              </form>
+
+            </SettingsAccordion>
+
+            {/* ==========================================
+                CHANGE PASSWORD
+            ========================================== */}
+
+            <SettingsAccordion
+              id="password"
+              icon={LockKeyhole}
+              title="Change Password"
+              description="Manage your login credentials"
+              open={openSection === "password"}
+              onToggle={() => toggleSection("password")}
+            >
+
+              <form
+                onSubmit={savePassword}
+                className="space-y-4"
+              >
+
+                <PasswordField
+                  label="Current password"
+                  value={passwords.currentPassword}
+                  onChange={(value) =>
+                    updatePasswordField(
+                      "currentPassword",
+                      value
+                    )
+                  }
+                  current
+                  disabled={formDisabled}
+                />
+
+                <div className="grid gap-4 sm:grid-cols-2">
 
                   <PasswordField
                     label="New password"
@@ -846,124 +994,366 @@ export default function Settings() {
                     disabled={formDisabled}
                   />
 
-                  <p className="text-xs leading-5 text-muted">
-                    Use at least 12 characters and no more than 72 UTF-8 bytes. Changing your password signs out all existing admin sessions.
-                  </p>
+                </div>
 
-                  <div className="flex justify-end border-t border-border pt-4">
+                <p className="text-xs leading-relaxed text-muted">
 
-                    <SaveButton
-                      busy={busy === "password"}
-                      disabled={
-                        formDisabled ||
-                        !passwords.currentPassword ||
-                        !passwords.newPassword ||
-                        !passwords.confirmPassword
-                      }
-                      label="Change password"
-                    />
+                  Use at least 12 characters and no more than 72 UTF-8 bytes.
+                  Changing your password signs out all existing admin sessions.
 
-                  </div>
+                </p>
 
-                </form>
+                <div className="flex justify-end border-t border-border pt-4">
 
-              </Panel>
+                  <SaveButton
+                    busy={busy === "password"}
+                    disabled={
+                      formDisabled ||
+                      !passwords.currentPassword ||
+                      !passwords.newPassword ||
+                      !passwords.confirmPassword
+                    }
+                    label="Change password"
+                  />
 
-              <Panel
-                icon={ShieldCheck}
-                title="Account security"
-                description="End sessions on shared or lost devices."
+                </div>
+
+              </form>
+
+            </SettingsAccordion>
+
+            {/* ==========================================
+                ACCOUNT SECURITY
+            ========================================== */}
+
+            <SettingsAccordion
+              id="security"
+              icon={ShieldCheck}
+              title="Account Security"
+              description="Manage your active sessions and devices"
+              open={openSection === "security"}
+              onToggle={() => toggleSection("security")}
+            >
+
+              <form
+                onSubmit={revokeSessions}
+                className="space-y-4"
               >
 
-                <form
-                  onSubmit={revokeSessions}
-                  className="space-y-3"
-                >
+                <PasswordField
+                  label="Current password"
+                  value={revokePassword}
+                  onChange={setRevokePassword}
+                  current
+                  disabled={formDisabled}
+                />
 
-                  <PasswordField
-                    label="Current password"
-                    value={revokePassword}
-                    onChange={setRevokePassword}
-                    current
-                    disabled={formDisabled}
-                  />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+
+                  <p className="text-xs text-muted">
+
+                    Sign out all devices, including your current session.
+
+                  </p>
 
                   <button
                     type="submit"
-                    disabled={formDisabled || !revokePassword}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-danger hover:bg-red-50 disabled:opacity-50"
+                    disabled={
+                      formDisabled || !revokePassword
+                    }
+                    className="flex items-center justify-center gap-2 rounded-xl border border-danger/30 px-4 py-2.5 text-sm font-semibold text-danger transition hover:bg-danger/10 disabled:opacity-50"
                   >
 
                     {busy === "revoke" ? (
+
                       <LoaderCircle
                         size={16}
                         className="animate-spin"
                       />
+
                     ) : (
-                      <ShieldCheck size={16} aria-hidden="true" />
+
+                      <ShieldCheck size={16} />
+
                     )}
 
                     Sign out all devices
 
                   </button>
 
-                  <p className="text-xs leading-5 text-muted">
-                    This also signs you out of your current session.
+                </div>
+
+              </form>
+
+              {/* Current Device */}
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+
+                <div>
+
+                  <p className="text-sm font-semibold text-heading">
+
+                    Current device
+
                   </p>
 
-                </form>
+                  <p className="mt-1 text-xs text-muted">
 
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+                    Sign out of this browser.
 
-                  <div>
+                  </p>
 
-                    <p className="text-sm font-semibold">
-                      Current device
-                    </p>
+                </div>
 
-                    <p className="mt-1 text-xs text-muted">
-                      Sign out of this browser.
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={Boolean(busy)}
+                  className={secondaryButton}
+                >
+
+                  {busy === "logout" ? (
+
+                    <LoaderCircle
+                      size={16}
+                      className="animate-spin"
+                    />
+
+                  ) : (
+
+                    <LogOut size={16} />
+
+                  )}
+
+                  Logout
+
+                </button>
+
+              </div>
+
+            </SettingsAccordion>
+
+            {/* ==========================================
+                WORKSPACE PREFERENCES
+            ========================================== */}
+
+            <SettingsAccordion
+              id="workspace"
+              icon={SettingsIcon}
+              title="Workspace Preferences"
+              description="Manage debate defaults and refresh settings"
+              open={openSection === "workspace"}
+              onToggle={() => toggleSection("workspace")}
+            >
+
+              <form
+                onSubmit={savePreferences}
+                className="space-y-5"
+              >
+
+                <div className="grid gap-4 sm:grid-cols-2">
+
+                  {/* Default Debate Duration */}
+
+                  <div className="space-y-1.5">
+
+                    <label
+                      htmlFor="default-duration"
+                      className="flex items-center gap-2 text-sm font-semibold text-heading"
+                    >
+
+                      <Clock
+                        size={16}
+                        className="text-muted"
+                      />
+
+                      Default debate duration
+
+                    </label>
+
+                    <div className="flex items-center gap-2">
+
+                      <input
+                        id="default-duration"
+                        type="number"
+                        min={5}
+                        max={300}
+                        step={1}
+                        value={preferences.defaultDebateDuration}
+                        onChange={(event) =>
+                          setPreferences((previous) => ({
+                            ...previous,
+                            defaultDebateDuration:
+                              event.target.value,
+                          }))
+                        }
+                        required
+                        disabled={formDisabled}
+                        className={inputClass}
+                      />
+
+                      <span className="shrink-0 text-xs text-muted">
+
+                        minutes
+
+                      </span>
+
+                    </div>
+
+                    <p className="text-xs text-muted">
+
+                      Default duration for new debates.
+
                     </p>
 
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    disabled={Boolean(busy)}
-                    className={secondaryButton}
-                  >
+                  {/* Notification Refresh */}
 
-                    {busy === "logout" ? (
-                      <LoaderCircle
+                  <div className="space-y-1.5">
+
+                    <label
+                      htmlFor="notification-refresh"
+                      className="flex items-center gap-2 text-sm font-semibold text-heading"
+                    >
+
+                      <Bell
                         size={16}
-                        className="animate-spin"
+                        className="text-muted"
                       />
-                    ) : (
-                      <LogOut size={16} aria-hidden="true" />
-                    )}
 
-                    Logout
+                      Notification refresh
 
-                  </button>
+                    </label>
+
+                    <select
+                      id="notification-refresh"
+                      value={preferences.notificationRefreshSeconds}
+                      onChange={(event) =>
+                        setPreferences((previous) => ({
+                          ...previous,
+                          notificationRefreshSeconds:
+                            event.target.value,
+                        }))
+                      }
+                      disabled={formDisabled}
+                      className={inputClass}
+                    >
+
+                      {[15, 30, 60, 120].map((seconds) => (
+
+                        <option
+                          key={seconds}
+                          value={seconds}
+                        >
+
+                          Every {seconds} seconds
+
+                        </option>
+
+                      ))}
+
+                    </select>
+
+                    <p className="text-xs text-muted">
+
+                      Automatic notification checks while the app is open.
+
+                    </p>
+
+                  </div>
 
                 </div>
 
-              </Panel>
+                <div className="flex justify-end border-t border-border pt-4">
 
-            </div>
+                  <SaveButton
+                    busy={busy === "preferences"}
+                    disabled={
+                      formDisabled || !preferencesChanged
+                    }
+                    label="Save preferences"
+                  />
 
-          </div>
+                </div>
 
-        </>
+              </form>
 
-      )}
+            </SettingsAccordion>
 
-           {/* Appearance Settings */}
-      <AppearanceSettings />
+          </>
 
-      {/* Install PWA App */}
-      <InstallApp />
+        )}
+
+        {/* ==========================================
+            APPEARANCE
+        ========================================== */}
+
+        <SettingsAccordion
+          id="appearance"
+          icon={Palette}
+          title="Appearance"
+          description="Customize theme and accent colors"
+          open={openSection === "appearance"}
+          onToggle={() => toggleSection("appearance")}
+        >
+
+          <AppearanceSettings />
+
+        </SettingsAccordion>
+
+        {/* ==========================================
+            KEYBOARD SHORTCUTS
+        ========================================== */}
+
+        <SettingsAccordion
+          id="keyboard"
+          icon={Keyboard}
+          title="Keyboard Shortcuts"
+          description="Manage keyboard navigation shortcuts"
+          open={openSection === "keyboard"}
+          onToggle={() => toggleSection("keyboard")}
+        >
+
+          <KeyboardShortcutSettings role="admin" />
+
+        </SettingsAccordion>
+
+        {/* ==========================================
+            PUSH NOTIFICATIONS
+        ========================================== */}
+
+        <SettingsAccordion
+          id="notifications"
+          icon={Bell}
+          title="Push Notifications"
+          description="Manage device notifications"
+          open={openSection === "notifications"}
+          onToggle={() => toggleSection("notifications")}
+        >
+
+          <PushNotificationSettings />
+
+        </SettingsAccordion>
+
+        {/* ==========================================
+            INSTALL APP
+        ========================================== */}
+
+        <SettingsAccordion
+          id="install"
+          icon={Smartphone}
+          title="Install App"
+          description="Install RP DebateHub on your device"
+          open={openSection === "install"}
+          onToggle={() => toggleSection("install")}
+        >
+
+          <InstallApp />
+
+        </SettingsAccordion>
+
+      </div>
 
     </div>
   );

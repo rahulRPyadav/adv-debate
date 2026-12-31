@@ -1,11 +1,16 @@
-import { useCallback, useState } from "react";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   Menu,
   ChevronDown,
   LogOut,
   Settings,
-  Keyboard,
 } from "lucide-react";
 
 import {
@@ -22,26 +27,97 @@ import ThemeToggle from "../common/ThemeToggle";
 import GlobalSearch from "../common/GlobalSearch";
 import KeyboardShortcuts from "../common/KeyboardShortcuts";
 
+// ==========================================
+// PAGE TITLES
+// ==========================================
+
+const titles = {
+  dashboard: "Dashboard",
+  students: "Students",
+  debates: "Debates",
+  calendar: "Calendar",
+  topics: "Topic Library",
+  teams: "Team Generator",
+  attendance: "Attendance",
+  evaluation: "Evaluation",
+  results: "Results",
+  analytics: "Analytics",
+  reports: "Reports",
+  notifications: "Notifications",
+  settings: "Settings",
+};
+
 export default function Navbar({ onMenuClick }) {
   const { user, logout } = useAuth();
+
   const navigate = useNavigate();
   const location = useLocation();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const accountMenuRef = useRef(null);
 
   const currentPage = location.pathname
     .split("/")
-    .filter(Boolean)
-    .pop();
+    .filter(Boolean)[1];
 
-  const pageTitle = currentPage
-    ? currentPage.charAt(0).toUpperCase() + currentPage.slice(1)
-    : "Dashboard";
+  const pageTitle =
+    titles[currentPage] || "Dashboard";
+
+  // ==========================================
+  // ACCOUNT DROPDOWN
+  // ==========================================
 
   const closeAccountMenu = useCallback(() => {
     setDropdownOpen(false);
   }, []);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+
+    const handleOutsideClick = (event) => {
+      if (
+        !accountMenuRef.current?.contains(event.target)
+      ) {
+        closeAccountMenu();
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        closeAccountMenu();
+      }
+    };
+
+    document.addEventListener(
+      "pointerdown",
+      handleOutsideClick
+    );
+
+    document.addEventListener(
+      "keydown",
+      handleEscape
+    );
+
+    return () => {
+      document.removeEventListener(
+        "pointerdown",
+        handleOutsideClick
+      );
+
+      document.removeEventListener(
+        "keydown",
+        handleEscape
+      );
+    };
+
+  }, [dropdownOpen, closeAccountMenu]);
+
+  // ==========================================
+  // KEYBOARD SHORTCUTS
+  // ==========================================
 
   const handleShortcutsOpen = useCallback((value) => {
     setShortcutsOpen(value);
@@ -51,131 +127,166 @@ export default function Navbar({ onMenuClick }) {
     }
   }, []);
 
+  // ==========================================
+  // LOGOUT
+  // ==========================================
+
   const handleLogout = async () => {
+    if (loggingOut) return;
+
     try {
+      setLoggingOut(true);
+
       await logout();
+
+      closeAccountMenu();
 
       toast.success("Logged out successfully");
 
       navigate("/login", { replace: true });
+
     } catch {
-      toast.error("Logout failed");
+
+      toast.error("Unable to logout");
+
+    } finally {
+
+      setLoggingOut(false);
+
     }
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-17 items-center justify-between border-b border-border bg-surface px-4 sm:px-7">
+    <header className="sticky top-0 z-30 flex h-17 items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
+
+      {/* ==========================================
+          LEFT SECTION
+      ========================================== */}
 
       <div className="flex min-w-0 items-center gap-3">
 
         <button
+          type="button"
           onClick={onMenuClick}
           aria-label="Open sidebar"
-          className="shrink-0 rounded-lg p-2 hover:bg-background lg:hidden"
+          className="shrink-0 text-muted transition hover:text-heading lg:hidden"
         >
-          <Menu size={22} />
+
+          <Menu size={24} />
+
         </button>
 
-        <h2 className="truncate text-base font-semibold">
+        <h2 className="truncate text-sm font-semibold text-heading sm:text-base">
+
           {pageTitle}
+
         </h2>
 
       </div>
 
+      {/* ==========================================
+          RIGHT SECTION
+      ========================================== */}
+
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
         {/* Global Search */}
+
         <GlobalSearch role="admin" />
 
-        {/* Keyboard Shortcuts */}
-        <button
-          type="button"
-          onClick={() => handleShortcutsOpen(true)}
-          aria-label="Keyboard shortcuts"
-          aria-haspopup="dialog"
-          title="Keyboard Shortcuts (?)"
-          className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:bg-background hover:text-primary lg:flex"
-        >
-          <Keyboard size={19} />
-        </button>
+        {/* Theme Toggle */}
 
-        {/* Dark Mode Toggle */}
         <ThemeToggle />
 
         {/* Notifications */}
+
         <NotificationBell
           role="admin"
           onOpen={closeAccountMenu}
         />
 
-        {/* Account Menu */}
-        <div className="relative">
+        {/* ==========================================
+            ADMIN ACCOUNT
+        ========================================== */}
+
+        <div
+          ref={accountMenuRef}
+          className="relative"
+        >
 
           <button
-            onClick={() => setDropdownOpen(!dropdownOpen)}
+            type="button"
+            onClick={() =>
+              setDropdownOpen((previous) => !previous)
+            }
             aria-label="Account menu"
             aria-expanded={dropdownOpen}
-            className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-background"
+            className="flex items-center gap-2 rounded-xl p-1 transition hover:bg-background"
           >
 
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f8eee7] font-semibold text-primary">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
 
               {user?.name?.charAt(0).toUpperCase() || "A"}
 
             </div>
 
-            <span className="hidden text-sm font-medium sm:block">
+            <span className="hidden text-sm font-medium text-heading sm:block">
+
               {user?.name}
+
             </span>
 
             <ChevronDown
-              size={15}
-              className="text-muted"
+              size={16}
+              className={`text-muted transition-transform duration-200 ${
+                dropdownOpen ? "rotate-180" : ""
+              }`}
             />
 
           </button>
 
+          {/* ==========================================
+              ACCOUNT DROPDOWN
+          ========================================== */}
+
           {dropdownOpen && (
 
-            <div className="absolute right-0 top-full mt-3 w-56 rounded-xl border border-border bg-surface p-2 shadow-lg">
+            <div className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-xl border border-border bg-surface p-2 shadow-lg">
 
-              <div className="border-b border-border px-3 py-3">
-
-                <p className="text-sm font-semibold">
-                  {user?.name}
-                </p>
-
-                <p className="break-all text-xs text-muted">
-                  {user?.email}
-                </p>
-
-              </div>
+              {/* Settings */}
 
               <Link
                 to="/admin/settings"
                 onClick={closeAccountMenu}
-                className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-background"
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-heading transition hover:bg-background"
               >
-                <Settings size={17} />
-                Account settings
+
+                <Settings
+                  size={18}
+                  className="text-muted"
+                />
+
+                Settings
+
               </Link>
 
-              {/* Shortcuts Guide */}
-              <button
-                type="button"
-                onClick={() => handleShortcutsOpen(true)}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-background"
-              >
-                <Keyboard size={17} />
-                Keyboard Shortcuts
-              </button>
+              <div className="my-1 border-t border-border" />
+
+              {/* Logout */}
 
               <button
+                type="button"
                 onClick={handleLogout}
-                className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-danger hover:bg-red-50"
+                disabled={loggingOut}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:opacity-50"
               >
-                <LogOut size={17} />
-                Logout
+
+                <LogOut size={18} />
+
+                {loggingOut
+                  ? "Logging out..."
+                  : "Logout"}
+
               </button>
 
             </div>
@@ -186,7 +297,8 @@ export default function Navbar({ onMenuClick }) {
 
       </div>
 
-      {/* Keyboard Shortcuts Controller */}
+      {/* Global Keyboard Shortcuts Controller */}
+
       <KeyboardShortcuts
         role="admin"
         open={shortcutsOpen}
