@@ -15,7 +15,7 @@ import {
 
 import StatCard from "../../components/admin/StatCard";
 import DashboardCustomizer from "../../components/common/DashboardCustomizer";
-import PushNotificationSettings from "../../components/common/PushNotificationSettings";
+// import PushNotificationSettings from "../../components/common/PushNotificationSettings";
 
 import {
   PageHeader,
@@ -408,7 +408,7 @@ export default function Dashboard() {
       />
 
       {/* Push Notification Settings */}
-      <PushNotificationSettings />
+      {/* <PushNotificationSettings /> */}
 
       <DataState {...state}>
 

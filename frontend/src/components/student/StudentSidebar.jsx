@@ -118,7 +118,7 @@ export default function StudentSidebar({
         </nav>
 
         {/* Student Profile */}
-        <div className="flex items-center gap-3 border-t border-border p-4">
+        {/* <div className="flex items-center gap-3 border-t border-border p-4">
 
           <StudentAvatar
             name={user?.name}
@@ -137,7 +137,7 @@ export default function StudentSidebar({
 
           </div>
 
-        </div>
+        </div> */}
 
       </aside>
 

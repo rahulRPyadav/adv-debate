@@ -1,8 +1,9 @@
+
 import {
   useEffect,
   useId,
   useRef,
-  useState,
+  useSyncExternalStore,
 } from "react";
 
 import {
@@ -18,7 +19,6 @@ import {
 import toast from "react-hot-toast";
 
 const STORAGE_KEY = "rp-debatehub-keyboard-shortcuts";
-
 const SEQUENCE_TIMEOUT = 2000;
 
 // ==========================================
@@ -63,7 +63,7 @@ const studentShortcuts = [
 ];
 
 // ==========================================
-// HELPERS
+// SHARED PREFERENCE STORE
 // ==========================================
 
 const getSavedPreference = () => {
@@ -74,10 +74,79 @@ const getSavedPreference = () => {
   }
 };
 
-const isTyping = (target) => {
-  if (!(target instanceof Element)) {
-    return false;
+let shortcutPreference = getSavedPreference();
+
+const listeners = new Set();
+
+const publishPreference = (value) => {
+  if (shortcutPreference === value) return;
+
+  shortcutPreference = value;
+
+  listeners.forEach((listener) => listener());
+};
+
+const handleStorageChange = (event) => {
+  if (event.key === STORAGE_KEY || event.key === null) {
+    publishPreference(getSavedPreference());
   }
+};
+
+const subscribePreference = (listener) => {
+  listeners.add(listener);
+
+  if (listeners.size === 1) {
+    window.addEventListener("storage", handleStorageChange);
+  }
+
+  return () => {
+    listeners.delete(listener);
+
+    if (listeners.size === 0) {
+      window.removeEventListener(
+        "storage",
+        handleStorageChange
+      );
+    }
+  };
+};
+
+const getPreference = () => shortcutPreference;
+
+const useShortcutPreference = () =>
+  useSyncExternalStore(
+    subscribePreference,
+    getPreference,
+    getPreference
+  );
+
+const toggleShortcuts = (value) => {
+  publishPreference(value);
+
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      value ? "on" : "off"
+    );
+
+    toast.success(
+      value
+        ? "Keyboard shortcuts enabled"
+        : "Keyboard shortcuts disabled"
+    );
+  } catch {
+    toast.error(
+      "Preference changed for this session only"
+    );
+  }
+};
+
+// ==========================================
+// HELPERS
+// ==========================================
+
+const isTyping = (target) => {
+  if (!(target instanceof Element)) return false;
 
   return (
     target.isContentEditable ||
@@ -100,7 +169,191 @@ const hasOpenDialog = () => {
 };
 
 // ==========================================
-// KEYBOARD SHORTCUTS COMPONENT
+// SHARED SHORTCUT GUIDE
+// ==========================================
+
+function ShortcutGuide({ role, embedded = false }) {
+  const enabled = useShortcutPreference();
+
+  const shortcuts =
+    role === "admin"
+      ? adminShortcuts
+      : studentShortcuts;
+
+  const generalShortcuts = [
+    {
+      label: "Global Search",
+      key: "Ctrl / Cmd + K",
+    },
+    {
+      label: "Keyboard Shortcuts",
+      key: "?",
+    },
+    {
+      label: "Close Guide",
+      key: "Esc",
+    },
+  ];
+
+  return (
+    <div className="space-y-5 text-heading">
+
+      {/* Enable / Disable */}
+
+      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-background p-4">
+
+        <div>
+
+          <p className="text-sm font-semibold text-heading">
+            Enable Keyboard Shortcuts
+          </p>
+
+          <p className="mt-1 text-xs text-muted">
+            Navigate the application using your keyboard.
+          </p>
+
+        </div>
+
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) =>
+            toggleShortcuts(event.target.checked)
+          }
+          className="h-5 w-5 shrink-0 accent-primary"
+        />
+
+      </label>
+
+      {/* General Shortcuts */}
+
+      <section>
+
+        <h3 className="mb-3 text-sm font-semibold text-heading">
+          General Shortcuts
+        </h3>
+
+        <div
+          className={
+            embedded
+              ? "grid gap-2 md:grid-cols-3"
+              : "divide-y divide-border"
+          }
+        >
+
+          {generalShortcuts.map((shortcut) => (
+
+            <div
+              key={shortcut.label}
+              className={`flex flex-wrap items-center justify-between gap-2 ${
+                embedded
+                  ? "rounded-xl border border-border bg-surface p-3"
+                  : "py-3"
+              }`}
+            >
+
+              <span className="text-sm text-heading">
+                {shortcut.label}
+              </span>
+
+              <kbd className="rounded-lg border border-border bg-background px-2 py-1 text-xs font-medium text-heading">
+                {shortcut.key}
+              </kbd>
+
+            </div>
+
+          ))}
+
+        </div>
+
+      </section>
+
+      {/* Navigation Shortcuts */}
+
+      <section>
+
+        <h3 className="text-sm font-semibold text-heading">
+          Navigation Shortcuts
+        </h3>
+
+        <p className="mb-3 mt-1 text-xs text-muted">
+          Press G, then the action key within 2 seconds.
+        </p>
+
+        <div
+          className={`${
+            embedded
+              ? "grid gap-2 sm:grid-cols-2"
+              : "divide-y divide-border"
+          } ${enabled ? "" : "opacity-50"}`}
+        >
+
+          {shortcuts.map((shortcut) => (
+
+            <div
+              key={shortcut.path}
+              className={`flex items-center justify-between gap-3 ${
+                embedded
+                  ? "rounded-xl border border-border bg-surface p-3"
+                  : "py-3"
+              }`}
+            >
+
+              <span className="min-w-0 text-sm text-heading">
+                {shortcut.label}
+              </span>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+
+                <kbd className="min-w-7 rounded-lg border border-border bg-background px-2 py-1 text-center text-xs font-semibold text-heading">
+                  G
+                </kbd>
+
+                <span className="text-xs text-muted">
+                  then
+                </span>
+
+                <kbd className="min-w-7 rounded-lg border border-border bg-background px-2 py-1 text-center text-xs font-semibold text-heading">
+                  {shortcut.key.toUpperCase()}
+                </kbd>
+
+              </div>
+
+            </div>
+
+          ))}
+
+        </div>
+
+      </section>
+
+      <p className="rounded-xl bg-background p-3 text-xs leading-relaxed text-muted">
+        Navigation shortcuts are paused while typing or
+        when a recognized dialog is open. Global Search
+        remains available separately.
+      </p>
+
+    </div>
+  );
+}
+
+// ==========================================
+// INLINE PROFILE SETTINGS
+// ==========================================
+
+export function KeyboardShortcutSettings({
+  role = "student",
+}) {
+  return (
+    <ShortcutGuide
+      role={role}
+      embedded
+    />
+  );
+}
+
+// ==========================================
+// GLOBAL KEYBOARD SHORTCUTS CONTROLLER
 // ==========================================
 
 export default function KeyboardShortcuts({
@@ -116,50 +369,21 @@ export default function KeyboardShortcuts({
 
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
-
   const sequenceRef = useRef(0);
 
-  const [enabled, setEnabled] = useState(
-    getSavedPreference
-  );
+  const enabled = useShortcutPreference();
 
   const shortcuts =
     role === "admin"
       ? adminShortcuts
       : studentShortcuts;
 
-  // ========================================
-  // SAVE PREFERENCE
-  // ========================================
-
-  const toggleShortcuts = (value) => {
-    setEnabled(value);
-
-    sequenceRef.current = 0;
-
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        value ? "on" : "off"
-      );
-
-      toast.success(
-        value
-          ? "Keyboard shortcuts enabled"
-          : "Keyboard shortcuts disabled"
-      );
-    } catch {
-      toast.error(
-        "Preference changed for this session only"
-      );
-    }
-  };
-
-  // ========================================
+  // ==========================================
   // KEYBOARD EVENT LISTENER
-  // ========================================
+  // ==========================================
 
   useEffect(() => {
+
     const resetSequence = () => {
       sequenceRef.current = 0;
     };
@@ -187,7 +411,8 @@ export default function KeyboardShortcuts({
         return;
       }
 
-      // Open shortcuts guide
+      // Open shortcut guide
+
       if (event.key === "?") {
         event.preventDefault();
 
@@ -206,6 +431,7 @@ export default function KeyboardShortcuts({
       const key = event.key.toLowerCase();
 
       // Complete navigation sequence
+
       if (sequenceRef.current > Date.now()) {
 
         const shortcut = shortcuts.find(
@@ -230,14 +456,17 @@ export default function KeyboardShortcuts({
       }
 
       // Start navigation sequence
+
       if (key === "g") {
         event.preventDefault();
 
         sequenceRef.current =
           Date.now() + SEQUENCE_TIMEOUT;
+
       } else {
         resetSequence();
       }
+
     };
 
     document.addEventListener(
@@ -285,9 +514,9 @@ export default function KeyboardShortcuts({
     onNavigate,
   ]);
 
-  // ========================================
-  // OPEN / CLOSE DIALOG
-  // ========================================
+  // ==========================================
+  // DIALOG CONTROL
+  // ==========================================
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -303,10 +532,6 @@ export default function KeyboardShortcuts({
       dialog.close();
     }
   }, [open]);
-
-  // ========================================
-  // SHORTCUT GUIDE
-  // ========================================
 
   return (
     <dialog
@@ -328,17 +553,20 @@ export default function KeyboardShortcuts({
     >
 
       {/* Header */}
+
       <div className="flex items-center gap-3 border-b border-border p-5">
 
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+
           <Keyboard size={23} />
+
         </div>
 
         <div className="min-w-0 flex-1">
 
           <h2
             id={titleId}
-            className="font-semibold"
+            className="font-semibold text-heading"
           >
             Keyboard Shortcuts
           </h2>
@@ -354,149 +582,21 @@ export default function KeyboardShortcuts({
           type="button"
           onClick={() => onOpenChange(false)}
           aria-label="Close keyboard shortcuts"
-          className="rounded-lg p-2 text-muted hover:bg-background"
+          className="rounded-lg p-2 text-muted transition hover:bg-background hover:text-heading"
         >
+
           <X size={20} />
+
         </button>
 
       </div>
 
-      <div className="space-y-5 p-5">
+      {/* Shortcut Guide */}
 
-        {/* Enable / Disable */}
-        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-background p-4">
+      <div className="p-5">
 
-          <div>
+        <ShortcutGuide role={role} />
 
-            <p className="text-sm font-medium">
-              Enable Keyboard Shortcuts
-            </p>
-
-            <p className="mt-1 text-xs text-muted">
-              Navigation and shortcut guide keys
-            </p>
-
-          </div>
-
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(event) =>
-              toggleShortcuts(event.target.checked)
-            }
-            className="h-5 w-5 shrink-0 accent-primary"
-          />
-
-        </label>
-
-        {/* General Shortcuts */}
-        <section>
-
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-            General
-          </h3>
-
-          <div className="divide-y divide-border">
-
-            <div className="flex items-center justify-between gap-3 py-3">
-
-              <span className="text-sm">
-                Global Search
-              </span>
-
-              <kbd className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
-                Ctrl / Cmd + K
-              </kbd>
-
-            </div>
-
-            <div className="flex items-center justify-between gap-3 py-3">
-
-              <span className="text-sm">
-                Keyboard Shortcuts
-              </span>
-
-              <kbd className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
-                ?
-              </kbd>
-
-            </div>
-
-            <div className="flex items-center justify-between gap-3 py-3">
-
-              <span className="text-sm">
-                Close Guide
-              </span>
-
-              <kbd className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
-                Esc
-              </kbd>
-
-            </div>
-
-          </div>
-
-        </section>
-
-        {/* Navigation Shortcuts */}
-        <section>
-
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-            Navigation
-          </h3>
-
-          <p className="mb-3 text-xs text-muted">
-            Press G, then the action key within 2 seconds.
-          </p>
-
-          <div
-            className={`divide-y divide-border ${
-              enabled ? "" : "opacity-50"
-            }`}
-          >
-
-            {shortcuts.map((shortcut) => (
-
-              <div
-                key={shortcut.path}
-                className="flex items-center justify-between gap-3 py-3"
-              >
-
-                <span className="text-sm">
-                  {shortcut.label}
-                </span>
-
-                <div className="flex shrink-0 items-center gap-1.5">
-
-                  <kbd className="min-w-7 rounded-lg border border-border bg-background px-2 py-1 text-center text-xs font-semibold">
-                    G
-                  </kbd>
-
-                  <span className="text-xs text-muted">
-                    then
-                  </span>
-
-                  <kbd className="min-w-7 rounded-lg border border-border bg-background px-2 py-1 text-center text-xs font-semibold">
-                    {shortcut.key.toUpperCase()}
-                  </kbd>
-
-                </div>
-
-              </div>
-
-            ))}
-
-          </div>
-
-        </section>
-
-      </div>
-
-      {/* Footer */}
-      <div className="border-t border-border p-4 text-xs leading-relaxed text-muted">
-        Navigation shortcuts are paused while typing or
-        when a recognized dialog is open. Global Search
-        remains available separately.
       </div>
 
     </dialog>

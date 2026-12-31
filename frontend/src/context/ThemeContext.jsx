@@ -84,11 +84,14 @@ const contrastRatio = (first, second) => {
   );
 };
 
+
 const createAccentPalette = (accent, theme) => {
   const dark = theme === "dark";
 
   const surface = dark ? "#202020" : "#ffffff";
   const background = dark ? "#141414" : "#f8f7f4";
+  const heading = dark ? "#f5f5f4" : "#292524";
+  const foreground = dark ? "#141414" : "#ffffff";
 
   const direction = dark ? "#ffffff" : "#000000";
 
@@ -99,7 +102,6 @@ const createAccentPalette = (accent, theme) => {
 
   let primary = direction;
 
-  // Adjust shades for text readability.
   for (let step = 0; step <= 100; step++) {
     const candidate = mixColors(
       initialColor,
@@ -107,9 +109,18 @@ const createAccentPalette = (accent, theme) => {
       step / 100
     );
 
+    const candidateSoft = mixColors(
+      surface,
+      candidate,
+      dark ? 0.16 : 0.10
+    );
+
     if (
       contrastRatio(candidate, surface) >= 4.5 &&
-      contrastRatio(candidate, background) >= 4.5
+      contrastRatio(candidate, background) >= 4.5 &&
+      contrastRatio(candidate, candidateSoft) >= 4.5 &&
+      contrastRatio(heading, candidateSoft) >= 4.5 &&
+      contrastRatio(foreground, candidate) >= 4.5
     ) {
       primary = candidate;
       break;
@@ -125,7 +136,7 @@ const createAccentPalette = (accent, theme) => {
       0.15
     ),
 
-    foreground: dark ? "#141414" : "#ffffff",
+    foreground,
 
     soft: mixColors(
       surface,
@@ -134,6 +145,7 @@ const createAccentPalette = (accent, theme) => {
     ),
   };
 };
+
 
 // ==========================================
 // SAVED PREFERENCES

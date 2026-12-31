@@ -1,4 +1,10 @@
-import { useCallback, useState } from "react";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   Link,
@@ -9,9 +15,8 @@ import {
 import {
   Menu,
   ChevronDown,
-  UserRound,
+  Settings,
   LogOut,
-  Keyboard,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -47,17 +52,64 @@ export default function StudentNavbar({ onMenuClick }) {
 
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const accountMenuRef = useRef(null);
 
   const page = location.pathname
     .split("/")
     .filter(Boolean)
     .pop();
 
+  // ==========================================
+  // ACCOUNT DROPDOWN
+  // ==========================================
+
   const closeAccountMenu = useCallback(() => {
     setOpen(false);
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleOutsideClick = (event) => {
+      if (!accountMenuRef.current?.contains(event.target)) {
+        closeAccountMenu();
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        closeAccountMenu();
+      }
+    };
+
+    document.addEventListener(
+      "pointerdown",
+      handleOutsideClick
+    );
+
+    document.addEventListener(
+      "keydown",
+      handleEscape
+    );
+
+    return () => {
+      document.removeEventListener(
+        "pointerdown",
+        handleOutsideClick
+      );
+
+      document.removeEventListener(
+        "keydown",
+        handleEscape
+      );
+    };
+  }, [open, closeAccountMenu]);
+
+  // ==========================================
+  // KEYBOARD SHORTCUT CONTROLLER
+  // ==========================================
 
   const handleShortcutsOpen = useCallback((value) => {
     setShortcutsOpen(value);
@@ -67,11 +119,19 @@ export default function StudentNavbar({ onMenuClick }) {
     }
   }, []);
 
+  // ==========================================
+  // LOGOUT
+  // ==========================================
+
   const handleLogout = async () => {
+    if (loggingOut) return;
+
     try {
       setLoggingOut(true);
 
       await logout();
+
+      closeAccountMenu();
 
       toast.success("Logged out successfully");
 
@@ -79,6 +139,7 @@ export default function StudentNavbar({ onMenuClick }) {
 
     } catch {
       toast.error("Unable to logout");
+
     } finally {
       setLoggingOut(false);
     }
@@ -87,56 +148,57 @@ export default function StudentNavbar({ onMenuClick }) {
   return (
     <header className="sticky top-0 z-30 flex h-17 items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
 
+      {/* LEFT SECTION */}
+
       <div className="flex min-w-0 items-center gap-3">
 
         <button
+          type="button"
           onClick={onMenuClick}
           aria-label="Open menu"
-          className="shrink-0 text-muted lg:hidden"
+          className="shrink-0 text-muted transition hover:text-heading lg:hidden"
         >
           <Menu size={24} />
         </button>
 
-        <h2 className="truncate text-sm font-semibold sm:text-base">
+        <h2 className="truncate text-sm font-semibold text-heading sm:text-base">
           {titles[page] || "Student Portal"}
         </h2>
 
       </div>
 
+      {/* RIGHT SECTION */}
+
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
         {/* Global Search */}
+
         <GlobalSearch role="student" />
 
-        {/* Keyboard Shortcuts */}
-        <button
-          type="button"
-          onClick={() => handleShortcutsOpen(true)}
-          aria-label="Keyboard shortcuts"
-          aria-haspopup="dialog"
-          title="Keyboard Shortcuts (?)"
-          className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:bg-background hover:text-primary lg:flex"
-        >
-          <Keyboard size={19} />
-        </button>
+        {/* Theme Toggle */}
 
-        {/* Dark Mode Toggle */}
         <ThemeToggle />
 
         {/* Notifications */}
+
         <NotificationBell
           role="student"
           onOpen={closeAccountMenu}
         />
 
         {/* Student Account */}
-        <div className="relative">
+
+        <div
+          ref={accountMenuRef}
+          className="relative"
+        >
 
           <button
-            onClick={() => setOpen(!open)}
+            type="button"
+            onClick={() => setOpen((previous) => !previous)}
             aria-label="Account menu"
             aria-expanded={open}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 rounded-xl p-1 transition hover:bg-background"
           >
 
             <StudentAvatar
@@ -144,47 +206,54 @@ export default function StudentNavbar({ onMenuClick }) {
               className="h-9 w-9 shrink-0"
             />
 
-            <span className="hidden text-sm font-medium sm:block">
+            <span className="hidden text-sm font-medium text-heading sm:block">
               {user?.name}
             </span>
 
             <ChevronDown
               size={16}
-              className="text-muted"
+              className={`text-muted transition-transform duration-200 ${
+                open ? "rotate-180" : ""
+              }`}
             />
 
           </button>
 
+          {/* Account Menu */}
+
           {open && (
 
-            <div className="absolute right-0 top-12 w-56 rounded-xl border border-border bg-surface p-2 shadow-lg">
+            <div className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-xl border border-border bg-surface p-2 shadow-lg">
+
+              {/* Settings */}
 
               <Link
                 to="/student/profile"
                 onClick={closeAccountMenu}
-                className="flex items-center gap-3 rounded-lg p-3 text-sm hover:bg-background"
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-heading transition hover:bg-background"
               >
-                <UserRound size={17} />
-                My Profile
+
+                <Settings
+                  size={18}
+                  className="text-muted"
+                />
+
+                Settings
+
               </Link>
 
-              {/* Shortcuts Guide */}
+              <div className="my-1 border-t border-border" />
+
+              {/* Logout */}
+
               <button
                 type="button"
-                onClick={() => handleShortcutsOpen(true)}
-                className="flex w-full items-center gap-3 rounded-lg p-3 text-sm hover:bg-background"
-              >
-                <Keyboard size={17} />
-                Keyboard Shortcuts
-              </button>
-
-              <button
                 onClick={handleLogout}
                 disabled={loggingOut}
-                className="flex w-full items-center gap-3 rounded-lg p-3 text-sm text-danger hover:bg-danger/10 disabled:opacity-50"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:opacity-50"
               >
 
-                <LogOut size={17} />
+                <LogOut size={18} />
 
                 {loggingOut
                   ? "Logging out..."
@@ -200,7 +269,8 @@ export default function StudentNavbar({ onMenuClick }) {
 
       </div>
 
-      {/* Keyboard Shortcuts Controller */}
+      {/* Global Keyboard Shortcuts Controller */}
+
       <KeyboardShortcuts
         role="student"
         open={shortcutsOpen}
